@@ -1,6 +1,6 @@
 import "server-only";
 
-// GitHub's contribution calendar for the GitHub window, straight from GitHub's
+// GitHub's contribution calendar, straight from GitHub's
 // GraphQL API (the same numbers as the profile page). It runs on the server
 // only: the token (GITHUB_TOKEN in .env.local and on the host; a fine-grained
 // token with no permissions is enough) never reaches the browser.
@@ -86,7 +86,7 @@ async function load(token: string): Promise<Contributions> {
 }
 
 // null when there's no token, or GitHub fails while building or in dev (the
-// window then says the contributions are unavailable)
+// page then leaves the calendar out)
 export async function getContributions(): Promise<Contributions | null> {
   const token = process.env.GITHUB_TOKEN;
   if (!token) return null;

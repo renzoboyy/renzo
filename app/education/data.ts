@@ -35,7 +35,7 @@ export const schools: School[] = [
       { name: "Computer Programming 1 & 2" },
       { name: "Fundamentals of Information Systems" },
       { name: "Data Structures & Algorithms" },
-      { name: "Enterprise Development", project: "inventory" },
+      { name: "Enterprise Programming", project: "inventory" },
       { name: "IT Infrastructure & Networks" },
       { name: "Application Development 1 & 2" },
       { name: "Systems Analysis & Design" },

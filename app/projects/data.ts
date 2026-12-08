@@ -1,30 +1,20 @@
-// Every project, in one place. Each entry drives its row on the projects
-// board, its preview there and its window (/#projects/<slug>); to add a
-// project, add an entry here (and its assets under public/assets/projects).
+// Every project, in the order the page shows them. To add one, add an entry
+// here (and its demo under public/assets/projects). Each has its own link,
+// /#projects/<slug>.
 export type Project = {
   slug: string;
   name: string;
-  // The card preview's backdrop, shown until the video's first frame loads
-  // (the project's brand color)
-  previewBackground: string;
+  // Where and when it was made
   event: string;
-  // Short context shown beside the project on the home page
-  badge: string;
-  // One-line pitch; the page title is "<name>: <summary>"
+  // What it does, in one plain line
   summary: string;
-  // When it wrapped up, as the projects list shows it (e.g. "Mar 2026")
-  when: string;
-
-  // ── The project page ──
   role: string;
-  // The demo video, and a still of its opening frame (poster.webp beside it,
-  // 1280px wide) that shows instantly, so the video's box is never blank
-  // while the video itself loads or decodes
-  video: { src: string; poster: string; label: string };
-  // Paragraphs beside the highlights
+  // The demo, and a still of its opening frame that shows until it plays.
+  // Left out until there's a real one.
+  video?: { src: string; poster: string; label: string };
   description: string[];
   highlights: string[];
-  // Three cards under a heading, e.g. "How it works"
+  // Three parts under a heading, e.g. "How it works"
   steps: { heading: string; items: { step: string; text: string }[] };
   tech: string[];
   closing: string;
@@ -34,69 +24,10 @@ export type Project = {
 
 export const projects: Project[] = [
   {
-    slug: "verifai",
-    name: "VerifAI",
-    previewBackground: "#061947",
-    event: "HackFest GDG Loyola 2026 · Ateneo De Manila University · March 2026",
-    badge: "HackFest GDG Loyola 2026",
-    summary: "AI-Powered Source Verification for Student Research Papers",
-    when: "Mar 2026",
-    role: "Lead Developer · Backend & AI Integration",
-    video: {
-      src: "/assets/projects/VerifAI/VerifAI-demo-loop.mp4",
-      poster: "/assets/projects/VerifAI/poster.webp",
-      label: "VerifAI demo",
-    },
-    description: [
-      "At HackFest GDG Loyola, my team built VerifAI, a research assistant prototype set inside a Google Docs style editor. A student highlights a claim in their paper, and the tool finds related peer-reviewed literature, checks that each source exists, and shows where the paper supports or contradicts the claim.",
-      "I led development of the backend and AI integration, covering the Flask server, the Gemini and CrossRef pipeline, and the credibility rubric. My teammates focused on the interface and visual design.",
-    ],
-    highlights: [
-      "Built the Flask backend and a server-side proxy for the Gemini API, so the API key never reaches the browser",
-      "Designed a two-step source check: Gemini suggests papers, then parallel CrossRef lookups confirm each DOI, title, and author list",
-      "Developed the 100-point credibility rubric, which scores each source on recency and relevance",
-      "Wrote the technical documentation, including data flow diagrams, use cases, and the SRS",
-    ],
-    steps: {
-      heading: "How it works",
-      items: [
-        {
-          step: "Discover",
-          text: "Gemini returns candidate papers for the highlighted claim. The backend verifies each one against CrossRef and falls back to a Google Scholar search when no match is found.",
-        },
-        {
-          step: "Ground",
-          text: "The student pastes the paper's text. Gemini labels the result as an exact match, a related passage, or a contradiction of the claim.",
-        },
-        {
-          step: "Review",
-          text: "Relevant passages are highlighted in the paper by color, alongside the rubric verdict, an APA citation, and a synthesis paragraph.",
-        },
-      ],
-    },
-    tech: [
-      "Python",
-      "Flask",
-      "Gemini 2.5 Flash",
-      "CrossRef API",
-      "JavaScript",
-      "HTML/CSS",
-    ],
-    closing:
-      "The main lesson I took from this project was how to make LLM output dependable: rather than trusting the model's answers directly, I validated them against an authoritative source before showing them to the user.",
-    source: {
-      href: "https://github.com/renzoboyy/Verifork",
-      label: "View on GitHub",
-    },
-  },
-  {
     slug: "revora",
     name: "Revora",
-    previewBackground: "linear-gradient(135deg, #2f9362, #164f37)",
     event: "Database Management Course Project · May to August 2026",
-    badge: "Database Management course project",
-    summary: "Verified Onboarding for a Circular Material Exchange",
-    when: "Aug 2026",
+    summary: "Sign-up and ID checks for a planned marketplace that reuses waste materials",
     role: "Lead Developer · Database & Backend",
     video: {
       src: "/assets/projects/Revora/Revora-ssms-demo.mp4",
@@ -150,11 +81,8 @@ export const projects: Project[] = [
   {
     slug: "barangay",
     name: "Barangay Management System",
-    previewBackground: "#fff",
     event: "Barangay 43, Pasay City · May to August 2026",
-    badge: "Barangay 43, Pasay City",
-    summary: "Digital Records and Services for a Local Government Unit",
-    when: "Aug 2026",
+    summary: "Resident records, certificates and reports for a local government office",
     role: "Backend Developer · Documents, Households & Security",
     video: {
       src: "/assets/projects/BMS/BMS-contributions-demo.mp4",
@@ -163,7 +91,7 @@ export const projects: Project[] = [
     },
     description: [
       "A web system for Barangay 43, Zone 06 in Pasay City that replaces paper records with one place to manage residents, households, document requests, duty schedules, announcements, and reports. Staff sign in with role-based accounts, and every action is recorded in an audit trail.",
-      "I joined once the first version of the modules was in place and built the next phase on top of it: the official certificates and reports, the household succession rules, and fixes to security and the audit trail.",
+      "Most of my work came from barangay stakeholder feedback, like the official certificate layouts and the rules for who heads a household. I joined once the first version of the modules was in place and built the next phase on top of it: the official certificates and reports, the household succession rules, and fixes to security and the audit trail.",
     ],
     highlights: [
       "Designed five official certificate templates, from Barangay Clearance to Certificate of Guardianship, each rendered as a branded PDF",
@@ -199,25 +127,70 @@ export const projects: Project[] = [
       "django-auditlog",
     ],
     closing:
-      "This project taught me to extend a system someone else started. Most of my work came from barangay stakeholder feedback, like the official certificate layouts and the rules for who heads a household, so I had to fit new requirements into models and screens that were already in use.",
+      "This project taught me to extend a system someone else started, fitting new requirements into models and screens that were already in use.",
     source: { note: "Source code available on request" },
   },
   {
-    slug: "inventory",
-    name: "Supplier & Inventory System",
-    previewBackground: "#1d2021",
-    event: "Enterprise Development Course Project · June to August 2025",
-    badge: "Enterprise Development course project",
-    summary: "Supplier and Product Records for a Small Business",
-    when: "Aug 2025",
-    role: "Solo Developer · Full Stack",
+    slug: "verifai",
+    name: "VerifAI",
+    event: "HackFest GDG Loyola 2026 · Ateneo De Manila University · March 2026",
+    summary: "Finds sources for student research papers and checks that they exist",
+    role: "Lead Developer · Backend & AI Integration",
     video: {
-      src: "/assets/projects/Inventory/Inventory-demo-placeholder.mp4",
-      poster: "/assets/projects/Inventory/poster.webp",
-      label: "Supplier & Inventory System demo (placeholder)",
+      src: "/assets/projects/VerifAI/VerifAI-demo-loop.mp4",
+      poster: "/assets/projects/VerifAI/poster.webp",
+      label: "VerifAI demo",
     },
     description: [
-      "A web app for keeping a business's supplier and product records in one place, built on my own for my Enterprise Development course. Staff register and sign in, then add, search, edit, and delete suppliers and products from sortable tables.",
+      "At HackFest GDG Loyola, my team built VerifAI, a research assistant prototype set inside a Google Docs style editor. A student highlights a claim in their paper, and the tool finds related peer-reviewed literature, checks that each source exists, and shows where the paper supports or contradicts the claim.",
+      "I led development of the backend and AI integration, covering the Flask server, the Gemini and CrossRef pipeline, and the credibility rubric. My teammates focused on the interface and visual design.",
+    ],
+    highlights: [
+      "Built the Flask backend and a server-side proxy for the Gemini API, so the API key never reaches the browser",
+      "Designed a two-step source check: Gemini suggests papers, then parallel CrossRef lookups confirm each DOI, title, and author list",
+      "Developed the 100-point credibility rubric, which scores each source on recency and relevance",
+      "Wrote the technical documentation, including data flow diagrams, use cases, and the SRS",
+    ],
+    steps: {
+      heading: "How it works",
+      items: [
+        {
+          step: "Discover",
+          text: "Gemini returns candidate papers for the highlighted claim. The backend verifies each one against CrossRef and falls back to a Google Scholar search when no match is found.",
+        },
+        {
+          step: "Ground",
+          text: "The student pastes the paper's text. Gemini labels the result as an exact match, a related passage, or a contradiction of the claim.",
+        },
+        {
+          step: "Review",
+          text: "Relevant passages are highlighted in the paper by color, alongside the rubric verdict, an APA citation, and a synthesis paragraph.",
+        },
+      ],
+    },
+    tech: [
+      "Python",
+      "Flask",
+      "Gemini 2.5 Flash",
+      "CrossRef API",
+      "JavaScript",
+      "HTML/CSS",
+    ],
+    closing:
+      "The main lesson I took from this project was how to make LLM output dependable: rather than trusting the model's answers directly, I validated them against an authoritative source before showing them to the user.",
+    source: {
+      href: "https://github.com/renzoboyy/Verifork",
+      label: "View on GitHub",
+    },
+  },
+  {
+    slug: "inventory",
+    name: "Supplier & Inventory Management System",
+    event: "Enterprise Programming Course Project · May to August 2025",
+    summary: "Keeps a business's suppliers and products in one place",
+    role: "Solo Developer · Full Stack",
+    description: [
+      "A web app for keeping a business's supplier and product records in one place, built on my own for my Enterprise Programming course. Staff register and sign in, then add, search, edit, and delete suppliers and products from sortable tables.",
       "It was my first enterprise-style .NET solution: an ASP.NET Core 8 MVC app over SQL Server, with the data model and repositories split into their own class libraries. The schema also models purchase orders, as groundwork for stock levels to come from orders.",
     ],
     highlights: [
@@ -257,9 +230,6 @@ export const projects: Project[] = [
     ],
     closing:
       "This project taught me how an enterprise solution is layered: keeping the data model, data access, and web app in separate projects made each piece easier to change, and code-first migrations kept the database in step with the code.",
-    source: {
-      href: "https://github.com/renzoboyy/ENTPROG-FFTIS4-Engbino",
-      label: "View on GitHub",
-    },
+    source: { note: "Source code available on request" },
   },
 ];

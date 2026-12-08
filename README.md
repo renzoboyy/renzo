@@ -1,36 +1,34 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# renzoboy.dev
 
-## Getting Started
+My portfolio: one page with my projects, skills, education and contact details.
 
-First, run the development server:
+Next.js 16 (static export), React 19, TypeScript, Tailwind CSS 4. The glass is plain WebGL 2, with no 3D library.
+
+## Run it
 
 ```bash
+npm ci
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Then open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+The contributions calendar needs a GitHub token in `.env.local` (`GITHUB_TOKEN`, a fine-grained token with no permissions is enough). Without one, the page leaves the calendar out.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Where things are
 
-## Learn More
+| Path | What |
+| --- | --- |
+| `app/page.tsx` | The page |
+| `app/projects/data.ts` | Project write-ups. Each has its own link, `/#projects/<slug>` |
+| `app/skills/data.ts` | Skills, and the code shown under the glass |
+| `app/education/data.ts` | Schools and coursework |
+| `app/glass/liquid.ts` | The glass: how it moves down the page and what it becomes. It takes the shape of each element marked `data-glass` |
+| `app/glass/shaders.ts` | How the glass looks |
+| `app/glass/name.ts` | Turns the name's letters into a rounded height map |
+| `app/glass/fluid.ts` | The fluid simulation that thins the glass under the pointer |
+| `app/lib/github.ts` | Contributions, fetched while building |
 
-To learn more about Next.js, take a look at the following resources:
+## Deploy
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Pushing to `master` builds the site and publishes it to GitHub Pages. It also rebuilds every day, so the calendar stays current.
