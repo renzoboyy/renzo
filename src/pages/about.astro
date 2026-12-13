@@ -1,0 +1,81 @@
+---
+// The longer About, past the film: who I am, what I build, how I work, where I study, and how to reach me. As on
+// Fojcik's, it carries what the home page does not: the services and the way of working, not the skills again
+import Page from "../layouts/Page.astro";
+import { schools } from "../info/education";
+import { links } from "../info/links";
+const build = [
+  { name: "Databases", text: "Schemas designed to hold up, with constraints, triggers, least-privilege logins and audit trails, so the data stays correct and every change is on record." },
+  { name: "Backends", text: "The services and APIs on top of them, including sign-in, roles and tests, so the interface can trust what it gets back." },
+];
+const steps = [
+  { name: "Requirements", text: "Work out what the system has to do with the people who will run it, in an SRS and use cases." },
+  { name: "Model", text: "Map the data and how it moves through ER and data flow diagrams, then normalize the schema." },
+  { name: "Build", text: "Schema first, then the backend, then the interface on top." },
+  { name: "Test and ship", text: "Tests against a real database, then automated builds and deploys." },
+];
+const when = (s: (typeof schools)[number]) => [s.period, s.detail, ...(s.honors ?? [])].filter(Boolean).join(", ");
+---
+
+<Page about title="About, Jed Lawrence Engbino">
+  <p class="label">About</p>
+  <h1>I build the systems a business runs on.</h1>
+
+  <div class="bio">
+    <p>
+      I'm Jed Lawrence Engbino, Renz for short. I study Information Systems at De La Salle – College of Saint Benilde in
+      Manila, where I made the Dean's List (Second Honors) for 2024–2025. Before that I finished high school in Jeddah,
+      Saudi Arabia, in the STEM track, with high honors.
+    </p>
+    <p>
+      Most of my work sits under the interface, in the database and the backend. On Revora I led the build and designed a
+      normalized 15-table schema, with triggers that hash passwords and log every change. For Barangay 43 in Pasay City I
+      built the backend for documents, households and security. At HackFest GDG Loyola 2026 I led VerifAI, which finds
+      sources for student research papers and checks that they exist.
+    </p>
+  </div>
+
+  <section>
+    <h2 class="label">What I build</h2>
+    <div class="pair">
+      {build.map((b) => (<div><h3>{b.name}</h3><p>{b.text}</p></div>))}
+    </div>
+  </section>
+
+  <section>
+    <h2 class="label">How I work</h2>
+    <ol class="rows">
+      {steps.map((s, i) => (<li><span class="label">[0{i + 1}]</span><div><h3>{s.name}</h3><p>{s.text}</p></div></li>))}
+    </ol>
+  </section>
+
+  <section>
+    <h2 class="label">Education</h2>
+    <div class="rows">
+      {
+        schools.map((s) => (
+          <div>
+            <p class="label">{s.where}</p>
+            <div>
+              <h3>{s.name}</h3>
+              <p>{s.degree.replaceAll(" · ", ", ")}</p>
+              <p class="dim">{when(s)}</p>
+              {s.courses && <p class="courses">{s.courses.map((c) => c.name).join(" · ")}</p>}
+            </div>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+</Page>
+
+<style>
+  :global(.page) > .label { margin-bottom: 22px; color: inherit; }
+  h1 { max-width: 14ch; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .pair > div { padding-top: 16px; border-top: 1px solid #ffffff2e; }
+  .pair h3 { font-size: clamp(26px, 2.6vw, 38px); font-weight: 700; letter-spacing: -0.035em; line-height: 1.05; }
+  .pair p { margin-top: 14px; font-size: clamp(16px, 1.3vw, 19px); line-height: 1.45; color: #ffffffc7; }
+  .courses { margin-top: 12px !important; color: var(--dim); }
+  @media (max-width: 767.98px) { .pair { grid-template-columns: 1fr; gap: 28px; } }
+</style>

@@ -1,0 +1,133 @@
+---
+// A write-up over the film, without leaving it (scripts/story.ts). `demo`: the demo grows beside the words, out of its
+// place in the open project, and plays the part each passage is about. `drum`: the film stays, the open project moves
+// aside, and the words come up on the other side while its demo plays the part each passage is about.
+import Contact from "./Contact.astro";
+import { words, writeUp } from "../words";
+const { project } = Astro.props;
+const { slug, name, event, video, tech, closing, source } = project;
+const { built, rest } = words[slug];
+const kind = writeUp[slug];
+const commas = (s: string) => s.replaceAll(" · ", ", ");
+---
+
+<div class="story" data-story={slug} data-kind={kind} data-lenis-prevent tabindex="-1" role="region" aria-label={`${name}, the full write-up`}>
+  <div class="back" aria-hidden="true"></div>
+  {kind === "points" && <><canvas class="points" aria-hidden="true"></canvas><div class="band" aria-hidden="true"></div></>}
+  {kind === "demo" && <div class="frame"><video src={video.src} poster={video.poster} muted loop playsinline preload="auto" aria-label={video.label}></video></div>}
+  <div class="col">
+    <section class="pass" data-part="0">
+      <p class="label">What was built</p>
+      <h1 class="title">{name}</h1>
+      {built.map((text) => <p>{text}</p>)}
+      <dl>
+        <div><dt class="label">Made for</dt><dd>{commas(event)}</dd></div>
+        <div><dt class="label">Built with</dt><dd>{tech.join(", ")}</dd></div>
+      </dl>
+      <p class="ways-in">
+        {"href" in source && <a href={source.href} target="_blank" rel="noreferrer">Source on GitHub</a>}
+        <a href={`/projects/${slug}?plain`}>Read as a page</a>
+      </p>
+    </section>
+    {
+      rest.map(({ title, text }, i) => (
+        <section class="pass" data-part={i + 1}>
+          <h2>{title}</h2>
+          {text.map((t) => <p>{t}</p>)}
+          {title === "Secure" && (
+            <>
+              <p>Three logins each get only the access they need. You are signed in as <b>revora_api</b>, the one the website uses. Ask the database for something.</p>
+              <div class="asks">
+                <button type="button" data-ask="accepted" aria-pressed="false"><span class="label">[01]</span>Register an account</button>
+                <button type="button" data-ask="refused" aria-pressed="false"><span class="label">[02]</span>Delete an account</button>
+              </div>
+              <div class="reply" aria-live="polite">
+                <p data-reply="none">A replay of the rules in the source. Nothing here touches a real database.</p>
+                <div data-reply="accepted" hidden><code>EXEC dbo.sp_RegisterUser</code><p>Accepted. It is the one way this login can add an account.</p></div>
+                <div data-reply="refused" hidden><code>DELETE FROM dbo.Users</code><p>Msg 229: The DELETE permission was denied on the object 'Users', database 'INFODBM_REVORA', schema 'dbo'.</p></div>
+              </div>
+            </>
+          )}
+        </section>
+      ))
+    }
+    <section class="pass" data-part={rest.length + 1}>
+      <h2 class="label">What I learned</h2>
+      <p class="big">{closing}</p>
+    </section>
+    <section class="pass end" data-part={rest.length + 2}>
+      <p class="label">Contact</p>
+      <Contact />
+    </section>
+  </div>
+</div>
+
+<style>
+  /* Its own scroller, over the film; the header and Close stay in front */
+  .story { --col: min(36rem, 38vw); position: fixed; z-index: 4; inset: 0; height: 100svh; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; outline: none; color: var(--fg); text-align: left; }
+  .story::-webkit-scrollbar { display: none; }
+  .story :focus-visible { outline-color: var(--fg); }
+  .back { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.6s var(--ease); }
+  .on .back { opacity: 1; }
+  .leaving .back { opacity: 0; transition-duration: 0.45s; }
+  .leaving { overflow: hidden; pointer-events: none; }
+  /* demo: the film goes dark behind the demo, which hangs at the right, the words scrolling past at the left */
+  :is([data-kind="demo"], [data-kind="points"]) .back { background: #000; }
+  /* points: the figures stand at the right, where the demo would; the words scroll past at the left */
+  .points { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .band { display: none; }
+  .frame { position: fixed; top: 50%; right: var(--edge); width: calc(100vw - var(--col) - 2 * var(--edge) - clamp(32px, 4vw, 72px)); aspect-ratio: 16 / 9; translate: 0 -50%; transform-origin: 0 0; transition: filter 0.5s var(--ease); }
+  .story:not(.on) .frame { visibility: hidden; }
+  .frame :global(video) { display: block; width: 100%; height: 100%; background: #111; }
+  .frame.refused { filter: brightness(0.3); }
+  .frame.accepted { filter: brightness(1.25); }
+  /* drum: the film stays; the open project moves left (styles.css) and the right side goes dark under the words */
+  [data-kind="drum"] .back { background: linear-gradient(270deg, #000000f0 22%, #000000b0 48%, #0000 72%); }
+  [data-kind="drum"] .col { margin-left: auto; margin-right: var(--edge); }
+  .col { position: relative; width: var(--col); margin-left: var(--edge); }
+  .pass { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-height: 100svh; padding: 96px 0 64px; }
+  /* Each line rises into place in turn when its passage comes on, as the film's Contact does */
+  .pass > * { opacity: 0; translate: 0 14px; transition: opacity 0.6s var(--ease), translate 0.6s var(--ease); }
+  .pass.in > * { opacity: 1; translate: none; }
+  .pass.in > :nth-child(2) { transition-delay: 70ms; }
+  .pass.in > :nth-child(3) { transition-delay: 140ms; }
+  .pass.in > :nth-child(4) { transition-delay: 210ms; }
+  .pass.in > :nth-child(n + 5) { transition-delay: 280ms; }
+  .story.leaving .pass > * { opacity: 0; transition: opacity 0.2s linear; transition-delay: 0s; }
+  .pass > .label { margin-bottom: 14px; color: inherit; }
+  .pass :is(h1.title, h2:not(.label)) { margin-bottom: 24px; font-size: clamp(40px, 5.4vw, 84px); font-weight: 700; letter-spacing: -0.04em; line-height: 0.95; text-wrap: balance; }
+  .pass p { font-size: clamp(17px, 1.35vw, 20px); font-weight: 500; letter-spacing: -0.015em; line-height: 1.42; text-wrap: pretty; }
+  .pass p + p { margin-top: 14px; }
+  .pass .big { font-size: clamp(26px, 2.6vw, 40px); font-weight: 700; letter-spacing: -0.035em; line-height: 1.12; text-wrap: balance; }
+  dl { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; width: 100%; margin-top: 28px; }
+  dl > div { padding-top: 12px; border-top: 1px solid #ffffff4d; }
+  dd { margin-top: 6px; font-size: 15px; font-weight: 500; line-height: 1.45; }
+  .pass .ways-in { display: flex; gap: 28px; margin-top: 12px; font-size: 15px; }
+  .ways-in a { padding: 10px 0; text-decoration: underline 1px #777; text-underline-offset: 5px; }
+  .asks { width: 100%; margin-top: 24px; border-bottom: 1px solid #ffffff4d; }
+  .asks button { display: flex; align-items: baseline; gap: 18px; width: 100%; padding: 12px 0; border-top: 1px solid #ffffff4d; font-size: clamp(19px, 1.7vw, 25px); font-weight: 600; letter-spacing: -0.02em; line-height: 1.3; text-align: left; transition: padding 0.3s var(--ease); }
+  .asks button:is(:hover, [aria-pressed="true"]) { padding-left: 14px; }
+  .reply { width: 100%; min-height: 108px; padding-top: 16px; }
+  .pass .reply p { font-size: 15px; letter-spacing: -0.005em; line-height: 1.45; color: #ffffffd9; }
+  .reply code { display: block; margin-bottom: 4px; font: inherit; font-weight: 700; }
+  /* The end: the film's own closing words */
+  .end :global(.ask) { max-width: 16ch; margin-bottom: clamp(20px, 4vh, 36px); font-size: clamp(36px, 4vw, 64px); font-weight: 700; letter-spacing: -0.04em; line-height: 0.98; }
+  .end :global(:is(.resume, .email)) { text-decoration: underline 1px #777; text-underline-offset: 6px; }
+  @media (max-width: 767.98px) {
+    /* The demo hangs under the header, full width, and the words scroll up beneath it */
+    .story { --stage: calc((100vw - 32px) * 9 / 16); }
+    /* Over the words, with black above and to its sides, so they pass under it */
+    .frame { z-index: 1; top: calc(112px + env(safe-area-inset-top)); right: 16px; width: calc(100vw - 32px); translate: none; box-shadow: 0 0 0 100vmax #000; clip-path: inset(-100vmax -100vmax -20px -100vmax); }
+    [data-kind="drum"] .back { background: linear-gradient(0deg, #000000f0 40%, #000000a0 62%, #0000 85%); }
+    /* points: the figure stands in a black band under the header, the words passing under it */
+    .band { display: block; position: fixed; z-index: 1; inset: 0 0 auto; height: var(--band); background: #000; }
+    .points { z-index: 2; }
+    [data-kind="points"] .pass { min-height: calc(100svh - var(--band)); padding-top: calc(var(--band) + 24px); justify-content: flex-start; }
+    .col, [data-kind="drum"] .col { width: auto; margin: 0 20px; }
+    .pass { justify-content: flex-end; padding: 120px 0 64px; }
+    [data-kind="demo"] .pass { min-height: calc(100svh - var(--stage) - 112px); padding-top: calc(136px + var(--stage)); justify-content: flex-start; }
+    .pass :is(h1.title, h2:not(.label)) { margin-bottom: 16px; font-size: 40px; }
+    dl { gap: 16px; margin-top: 18px; }
+    .end :global(.ask) { font-size: 38px; }
+  }
+</style>

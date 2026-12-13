@@ -28,11 +28,11 @@ jobs:
       - run: npm ci
       - run: npm run build
         env:
-          # for the GitHub contributions calendar (lib/github.ts)
+          # for the GitHub contributions calendar (src/github.ts)
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: out
+          path: dist
 
   deploy:
     needs: build

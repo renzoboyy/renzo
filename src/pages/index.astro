@@ -1,0 +1,242 @@
+---
+import Base from "../layouts/Base.astro";
+import { projects, stills } from "../data";
+import { skills } from "../skills";
+import { schools } from "../info/education";
+import { links } from "../info/links";
+import { layout } from "../scripts/scroll";
+import Story from "../components/Story.astro";
+import { writeUp, words, parts } from "../words";
+import Contact from "../components/Contact.astro";
+import Walk from "../components/Walk.astro";
+
+const lay = layout(projects.length);
+const resume = links.resume;
+const when = (s: (typeof schools)[number]) => [s.period, s.detail, ...(s.honors ?? [])].filter(Boolean).join(", ");
+---
+
+<Base title="Jed Lawrence Engbino, Information Systems student" style={`--scroll-viewports: ${lay.V}`} bodyClass="is--intro is--dark">
+
+  <div class="page-scroll" data-page-scroll tabindex="-1">
+    <div class="page-content" data-content>
+      <div class="perspective-root">
+        <canvas class="scene" aria-hidden="true"></canvas>
+        <ul class="labels" data-labels>
+          <li><button type="button" data-tile="0"><span>Jed Lawrence Engbino</span></button></li>
+          {
+            projects.map((p, i) => (
+              <li>
+                <button type="button" data-tile={i + 1} aria-label={`Open project ${p.name}`}></button>
+              </li>
+            ))
+          }
+          <li><button type="button" data-tile={lay.L} aria-label="About, skills and contact"></button></li>
+        </ul>
+      </div>
+
+      <nav class="bar" aria-label="Primary">
+        <span class="progress" aria-hidden="true"></span>
+        <a href="#top" class="me" data-go="0">Jed Lawrence Engbino</a>
+        <span class="to">
+          <a href="/about">About</a>
+          <a href="#contact" data-stage-go="2">Contact<span class="dot" aria-hidden="true"></span></a>
+        </span>
+      </nav>
+
+      <section class="intro" id="top" aria-label="Introduction">
+        <div class="who">
+          <h1 class="name" data-name>Jed Lawrence Engbino</h1>
+          <p class="meta"><span>Manila, PH</span><span data-clock></span></p>
+        </div>
+        <div class="what">
+          <p class="statement">I build the systems a business runs on.</p>
+          <p class="role"><span>Information Systems student</span><span>Data, backends, integrations</span></p>
+          <a class="cv" href={links.resume} target="_blank" rel="noreferrer">Resume (PDF) ↗</a>
+        </div>
+        <p class="cap" data-cap aria-hidden="true"><span data-cap-shape></span><span>Click for resume ↗</span></p>
+      </section>
+
+      <nav class="work" id="work" aria-label="Selected work">
+        <h2>Selected work</h2>
+        <ol>
+          {
+            projects.map((p, i) => (
+              <li>
+                <button type="button" data-list={i + 1}>
+                  <span>[0{i + 1}]</span>
+                  {p.name}
+                </button>
+              </li>
+            ))
+          }
+        </ol>
+      </nav>
+
+
+      <section class="project" aria-label="Project details">
+        {
+          projects.map((p, i) => (
+            <article class="panel" data-panel={i} inert aria-labelledby={`panel-${p.slug}`}>
+              <div class="p-title">
+                <h3>Project</h3>
+                <h2 id={`panel-${p.slug}`} tabindex="-1">{p.name}</h2>
+              </div>
+              <div class="p-info">
+                <h3>Info</h3>
+                <p>{p.summary}</p>
+              </div>
+              <div class="p-role">
+                <h3>Role</h3>
+                <p>{p.role.split(" · ").map((r) => <span>{r}</span>)}</p>
+              </div>
+              <div class="p-links">
+                <h3>Links</h3>
+                <p>
+                  {"href" in p.source ? <a href={p.source.href} target="_blank" rel="noreferrer">Source on GitHub</a> : <span>Source on request</span>}
+                  <a class="sr-only" href={`/projects/${p.slug}`} data-write-up={i}>Full write-up</a>
+                </p>
+              </div>
+              {
+                writeUp[p.slug] === "slides" && (
+                  <div class="pass-set" data-passes={i}>
+                    {/* Fojcik's thumbnails, as the passages' names: one pressed, the arrows move between them */}
+                    <nav class="p-nav" aria-label={`${p.name}, the write-up`}>
+                      <span data-shot-count>01 / 0{words[p.slug].rest.length + 2}</span>
+                      <div data-shots={i}>
+                        {["What was built", ...words[p.slug].rest.map((r) => r.title), "What I learned"].map((name, k) => (
+                          <button type="button" aria-pressed={String(k === 0)} tabindex={k === 0 ? 0 : -1}><span>[0{k + 1}]</span>{name}</button>
+                        ))}
+                      </div>
+                    </nav>
+                    {[
+                      { title: "What was built", info: ["What it is", words[p.slug].built[0]], role: ["What I did", words[p.slug].built[1]] },
+                      ...words[p.slug].rest.map((r) => ({ title: r.title, info: ["How it works", r.text[0]], role: ["Behind it", r.text[1]] })),
+                      { title: "What I learned", info: ["The lesson", p.closing], role: null },
+                    ].map((s, k, all) => (
+                      <div class="pass" data-pass={k}>
+                        <div class="p-title">
+                          <h3>{p.name}</h3>
+                          <h2 tabindex="-1">{s.title}</h2>
+                        </div>
+                        {s.title === "Secure" ? (
+                          <>
+                            <div class="p-info"><h3>Access</h3><p>Three logins each get only the access they need. You are signed in as revora_api, the one the website uses.</p></div>
+                            <div class="p-role p-asks">
+                              <h3>Ask the database</h3>
+                              <p>
+                                <button type="button" data-ask="accepted" aria-pressed="false">Register an account</button>
+                                <button type="button" data-ask="refused" aria-pressed="false">Delete an account</button>
+                              </p>
+                            </div>
+                            <div class="p-links p-reply" aria-live="polite">
+                              <h3>Answer</h3>
+                              <p data-reply="none">A replay of the rules in the source. Nothing here touches a real database.</p>
+                              <p data-reply="accepted" hidden>EXEC dbo.sp_RegisterUser <span>Accepted. It is the one way this login can add an account.</span></p>
+                              <p data-reply="refused" hidden>Msg 229 <span>The DELETE permission was denied on the object 'Users', database 'INFODBM_REVORA'.</span></p>
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div class="p-info"><h3>{s.info[0]}</h3><p>{s.info[1]}</p></div>
+                            <div class="p-role">{s.role && <><h3>{s.role[0]}</h3><p>{s.role[1]}</p></>}</div>
+                            <div class="p-links">
+                              <h3>Links</h3>
+                              <p>
+                                {/* The demo at this passage's moment, full size in a tab of its own, for reading the code and screens */}
+                                {p.video && parts[p.slug]?.[k] && <a href={`${p.video.src}#t=${parts[p.slug][k][0]}`} target="_blank" rel="noreferrer">Full size ↗</a>}
+                                {k < all.length - 1 ? <button type="button" data-next>Next: {k === 0 ? words[p.slug].rest[0].title : k < all.length - 2 ? words[p.slug].rest[k]?.title ?? "What I learned" : "What I learned"}</button> : <a href="#contact" data-stage-go="2">Contact</a>}
+                              </p>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )
+              }
+            </article>
+          ))
+        }
+      </section>
+
+      <section class="last" id="about" aria-label="About, skills and contact">
+        <div class="stage" data-stage="0" inert>
+          <h2 class="label">About</h2>
+          <p class="lead">I'm Renz, an Information Systems student in Manila. I design databases and build the backends that run on them.</p>
+          <p class="school label">BS Information Systems, De La Salle – College of Saint Benilde, expected 2027</p>
+          <a class="more label" href="/about">More about me <span aria-hidden="true">&rarr;</span></a>
+        </div>
+        <div class="stage" data-stage="1" inert id="skills">
+          <h2 class="label">Skills</h2>
+          <dl class="skills">
+            {skills.map((s) => (<div><dt class="label">{s.area}</dt><dd>{s.names}{s.proof && <span class="proof">{s.proof}</span>}</dd></div>))}
+          </dl>
+        </div>
+        <div class="stage" data-stage="2" inert id="contact">
+          <p class="label" aria-hidden="true">Contact</p>
+          <Contact />
+          <button type="button" class="again" data-go="0">Back to the start</button>
+        </div>
+      </section>
+
+      {/* Each project's write-up, put over the film when it is asked for */}
+      {projects.map((p) => writeUp[p.slug] !== "page" && <template data-walk-for={p.slug}>{writeUp[p.slug] === "walk" ? <Walk project={p} /> : <Story project={p} />}</template>)}
+
+      <button type="button" class="close" data-close><span aria-hidden="true">&gt;</span> Close <span aria-hidden="true">&lt;</span></button>
+
+      <div class="scroll-length" data-scroll-length></div>
+    </div>
+  </div>
+
+  <main id="content" class="sr-only" aria-label="Text version">
+    <h2>Selected work</h2>
+    <ol>
+      {
+        projects.map((p) => (
+          <li>
+            <article>
+              <h3><a href={`/projects/${p.slug}`} tabindex="-1">{p.name}</a></h3>
+              <p>{p.event.replaceAll(" · ", ", ")}</p>
+              <p>{p.summary}</p>
+              <p>Role: {p.role.replaceAll(" · ", ", ")}</p>
+              <p>Built with: {p.tech.join(", ")}</p>
+            </article>
+          </li>
+        ))
+      }
+    </ol>
+    <h2>Skills</h2>
+    <ul>{skills.map((s) => (<li>{s.area}: {s.names}{s.proof && ` (${s.proof})`}</li>))}</ul>
+    <h2>About</h2>
+    <p>I'm Renz, an Information Systems student in Manila. I design databases and build the backends that run on them. <a href="/about" tabindex="-1">More about me</a></p>
+    <h2>Education</h2>
+    <ul>{schools.map((s) => (<li>{s.name}, {s.degree.replaceAll(" · ", ", ")}, {when(s)}</li>))}</ul>
+    <h2>Contact</h2>
+    <p><a href={`mailto:${links.email}`} tabindex="-1">{links.email}</a></p>
+    <p><a href={resume} tabindex="-1">Resume (PDF)</a></p>
+  </main>
+
+  <noscript>
+    <style>
+      html, body { height: auto; overflow: auto; }
+      .page-scroll, .page-content { position: static; height: auto; overflow: visible; }
+      :is(.perspective-root, .scroll-length, .work, .project, .last, .close, .bar) { display: none; }
+      .intro { position: static; opacity: 1; visibility: visible; min-height: 0; padding: 48px 20px 8px; max-width: 40em; margin: 0 auto; }
+      .intro :is(a, button) { pointer-events: auto; }
+      .name { color: #0a0a0a !important; }
+      #content { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; max-width: 40em; margin: 0 auto; padding: 24px 20px 48px; color: #0a0a0a; }
+    </style>
+  </noscript>
+
+  <script type="application/json" id="project-data" set:html={JSON.stringify(projects.map((p) => ({ slug: p.slug, name: p.name, video: p.video, stills: stills(p) })))} />
+  <script>
+    import { start } from "../scripts/scene";
+    // The readout's clock: my local time, to the minute
+    const clock = document.querySelector("[data-clock]")!;
+    const fmt = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Manila", hour: "2-digit", minute: "2-digit" });
+    const tickClock = () => (clock.textContent = `${fmt.format(new Date())} PHT`);
+    tickClock();
+    setInterval(tickClock, 15000);
+    start();
+  </script>
+</Base>

@@ -1,8 +1,8 @@
 # renzoboy.dev
 
-My portfolio: one page with my projects, skills, education and contact details.
+My portfolio: one continuous black-and-white film of my projects, skills, education and contact details.
 
-Next.js 16 (static export), React 19, TypeScript, Tailwind CSS 4. The glass is plain WebGL 2, with no 3D library.
+Astro 7, TypeScript, three.js for the 3D, Lenis for smooth scrolling.
 
 ## Run it
 
@@ -11,24 +11,28 @@ npm ci
 npm run dev
 ```
 
-Then open http://localhost:3000.
+Then open http://localhost:4321.
 
-The contributions calendar needs a GitHub token in `.env.local` (`GITHUB_TOKEN`, a fine-grained token with no permissions is enough). Without one, the page leaves the calendar out.
+The contributions grid under Contact needs a GitHub token in `.env.local` (`GITHUB_TOKEN`, a fine-grained token with no permissions is enough). Without one, the page leaves it out.
 
 ## Where things are
 
 | Path | What |
 | --- | --- |
-| `app/page.tsx` | The page |
-| `app/projects/data.ts` | Project write-ups. Each has its own link, `/#projects/<slug>` |
-| `app/skills/data.ts` | Skills, and the code shown under the glass |
-| `app/education/data.ts` | Schools and coursework |
-| `app/glass/liquid.ts` | The glass: how it moves down the page and what it becomes. It takes the shape of each element marked `data-glass` |
-| `app/glass/shaders.ts` | How the glass looks |
-| `app/glass/name.ts` | Turns the name's letters into a rounded height map |
-| `app/glass/fluid.ts` | The fluid simulation that thins the glass under the pointer |
-| `app/lib/github.ts` | Contributions, fetched while building |
+| `src/pages/index.astro` | The home page |
+| `src/pages/about.astro` | The About page |
+| `src/pages/projects/[slug].astro` | Each project as a plain page |
+| `src/info/projects.ts` | Project write-ups. Each has its own link, `/#projects/<slug>` |
+| `src/info/education.ts` | Schools and coursework |
+| `src/info/links.ts` | Email, profiles and the resume |
+| `src/words.ts` | The passages shown in each project's full write-up |
+| `src/scripts/scene.ts` | The film: scroll, the drum of projects, opening and closing them |
+| `src/scripts/hero.ts` | The point sculpture on the first screen |
+| `src/scripts/helix.ts` | The drum's tiles and the fish-eye lens |
+| `src/scripts/rooms.ts` | The room behind each project's tile |
+| `src/scripts/ending.ts` | The ending: the concrete shaft, the cable riser and the night city |
+| `src/github.ts` | Contributions, fetched while building |
 
 ## Deploy
 
-Pushing to `master` builds the site and publishes it to GitHub Pages. It also rebuilds every day, so the calendar stays current.
+Pushing to `master` builds the site and publishes it to GitHub Pages. It also rebuilds every day, so the contributions stay current.

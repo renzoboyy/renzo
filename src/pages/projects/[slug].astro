@@ -1,0 +1,146 @@
+---
+// A project's full write-up: its own world from the film behind its name, the demo, then what it is and what I did
+import Page from "../../layouts/Page.astro";
+import Walk from "../../components/Walk.astro";
+import { projects, stills } from "../../data";
+import { writeUp } from "../../words";
+
+export function getStaticPaths() {
+  return projects.map((project, i) => ({ params: { slug: project.slug }, props: { project, i } }));
+}
+const { slug, name, summary, role, event, video, description, highlights, steps, tech, closing, source } = Astro.props.project;
+const all = `/?work=${Astro.props.i}`; // the drum, with this project in front
+const commas = (s: string) => s.replaceAll(" · ", ", ");
+---
+
+<Page title={`${name}, Jed Lawrence Engbino`} description={`${summary}.`} image={`/og/${slug}.jpg`} imageAlt={`The ${name} demo`}>
+  <Fragment slot="before">
+    {/* Decided before the page is first drawn: the walk needs WebGL 2 and a visitor who has not asked for less motion, or for the plain page */}
+    {/* Only a project shown by the walk has one here; the others are this page */}
+    {writeUp[slug] === "walk" && <script is:inline>if (window.WebGL2RenderingContext && !matchMedia("(prefers-reduced-motion: reduce)").matches && !new URLSearchParams(location.search).has("plain")) document.documentElement.classList.add("walks");</script>}
+    <div class="world-hold"><img class="world" src={`/worlds/${slug}.webp`} alt="" width="1920" height="1080" fetchpriority="high" /></div>
+    <a class="close" href={all}><span aria-hidden="true">&gt;</span>Close<span aria-hidden="true">&lt;</span></a>
+  </Fragment>
+
+  <Walk project={Astro.props.project} />
+
+  <header class="top">
+    <h1>{name}</h1>
+    <p>{summary}</p>
+  </header>
+
+  {
+    video && (
+      <div class="demo">
+        <video src={video.src} poster={video.poster} width="1920" height="1080" muted loop playsinline preload="metadata" aria-label={video.label} />
+        <button type="button" class="label">Play demo</button>
+      </div>
+    )
+  }
+
+  {
+    stills(Astro.props.project).length > 0 && (
+      <div class="stills">{stills(Astro.props.project).map((src) => <img src={src} alt="" width="1920" height="1080" loading="lazy" />)}</div>
+    )
+  }
+
+  <dl class="facts">
+    <div><dt class="label">Made for</dt><dd>{commas(event)}</dd></div>
+    <div><dt class="label">Role</dt><dd>{commas(role)}</dd></div>
+    <div><dt class="label">Built with</dt><dd>{tech.join(", ")}</dd></div>
+    <div><dt class="label">Source</dt><dd>{"href" in source ? <a href={source.href} target="_blank" rel="noreferrer">{source.label}</a> : source.note}</dd></div>
+  </dl>
+
+  <div class="bio">{description.map((text) => <p>{text}</p>)}</div>
+
+  <section>
+    <h2 class="label">What I did</h2>
+    <ul class="did">{highlights.map((text) => <li>{text}</li>)}</ul>
+  </section>
+
+  <section>
+    <h2 class="label">{steps.heading}</h2>
+    <div class="rows">{steps.items.map(({ step, text }) => (<div><h3>{step}</h3><p>{text}</p></div>))}</div>
+  </section>
+
+  <section>
+    <h2 class="label">What I learned</h2>
+    <p class="learned">{closing}</p>
+  </section>
+</Page>
+
+<script>
+  const html = document.documentElement, root = document.querySelector<HTMLElement>("[data-walk]")!, close = document.querySelector<HTMLAnchorElement>(".close")!;
+  // Escape closes, as in the film
+  addEventListener("keydown", (e) => e.key === "Escape" && close.click());
+  if (html.classList.contains("walks")) {
+    const plain = () => location.replace(`${location.pathname}?plain`);
+    import("../../scripts/walk").then(async ({ makeWalk }) => {
+      const walk = makeWalk(root, root.dataset.walk!, plain);
+      root.focus({ preventScroll: true });
+      // The way back is the way in, backwards: then the drum
+      close.addEventListener("click", (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        walk.leave().then(() => location.assign(close.href));
+      });
+      document.querySelector(".bar [href='#contact']")!.addEventListener("click", (e) => (e.preventDefault(), walk.end()));
+      if (import.meta.env.DEV) Object.assign(window, { walk });
+      await walk.ready;
+      walk.begin();
+    }).catch(plain);
+  } else root.remove();
+  // The demo plays by itself unless reduced motion is asked for, and can always be paused
+  const video = document.querySelector<HTMLVideoElement>(".demo video"), toggle = document.querySelector(".demo button");
+  if (video && toggle) {
+    const say = () => (toggle.textContent = video.paused ? "Play demo" : "Pause demo");
+    video.addEventListener("play", say);
+    video.addEventListener("pause", say);
+    toggle.addEventListener("click", () => (video.paused ? video.play() : video.pause()));
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches && !html.classList.contains("walks")) video.play().catch(() => {});
+  }
+</script>
+
+<style>
+  /* The walk takes the place of everything here */
+  :global(html:not(.walks)) :global(.walk) { display: none; }
+  :global(.walks) .world-hold, :global(.walks .page > :not(.walk)) { display: none; }
+  /* It opens on the film's own frame, so the film fades into it rather than being wiped away */
+  :global(.walks::view-transition-old(root)) { animation: 0.5s var(--ease) both fade-out; }
+  :global(.walks::view-transition-new(root)) { animation: 0.5s var(--ease) both fade-in; }
+  @keyframes -global-fade-out { to { opacity: 0; } }
+  @keyframes -global-fade-in { from { opacity: 0; } }
+  /* The room the project opens onto in the film, sinking into the page's black */
+  .world-hold { position: absolute; z-index: -1; inset: 0 0 auto; height: 100svh; overflow: hidden; } /* the drifting room grows past the screen */
+  .world { display: block; width: 100%; height: 100%; object-fit: cover; mask-image: linear-gradient(#000 32%, #0006 56%, #0000 95%); filter: brightness(0.6); animation: drift 40s var(--ease) infinite alternate; }
+  /* The project's room drifts slowly behind the words, as the film's camera would */
+  @keyframes drift { from { transform: scale(1.04); } to { transform: scale(1.12) translate(-1.5%, -1%); } }
+  @media (prefers-reduced-motion: reduce) { .world { animation: none; } }
+  .stills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+  .stills img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: #111; }
+  .close { opacity: 1; visibility: visible; }
+  .top { display: flex; flex-direction: column; justify-content: flex-end; min-height: calc(62svh - clamp(120px, 22vh, 200px)); }
+  .top h1 { max-width: 12ch; }
+  .top p { max-width: 34rem; margin-top: 22px; font-size: clamp(18px, 1.6vw, 22px); font-weight: 500; letter-spacing: -0.015em; line-height: 1.4; }
+  .demo { margin-top: clamp(36px, 7vh, 64px); }
+  .demo video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #111; }
+  .demo button { margin-top: 6px; padding: 12px 0; color: #fff; }
+  .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; width: auto; margin-top: 28px; }
+  .facts > div { padding-top: 14px; border-top: 1px solid #ffffff2e; }
+  .facts dd { margin-top: 8px; font-size: 15px; font-weight: 500; line-height: 1.45; }
+  .facts a { text-decoration: underline 1px #777; text-underline-offset: 5px; }
+  .did { list-style: none; }
+  .did li { padding: 16px 0; border-top: 1px solid #ffffff2e; font-size: clamp(17px, 1.5vw, 21px); font-weight: 500; letter-spacing: -0.015em; line-height: 1.4; text-wrap: pretty; }
+  .rows > div { grid-template-columns: 12rem 1fr; }
+  .rows p { margin-top: 0; font-size: clamp(15px, 1.2vw, 17px); color: #ffffffc7; }
+  .learned { padding-top: 16px; border-top: 1px solid #ffffff2e; font-size: clamp(22px, 2.2vw, 32px); font-weight: 600; letter-spacing: -0.025em; line-height: 1.25; text-wrap: pretty; }
+  @media (max-width: 767.98px) {
+    /* Close sits under the header here, so it leaves with the page rather than float over its words, on plain black */
+    .close { position: absolute; top: calc(54px + env(safe-area-inset-top)); padding: 14px 10px; }
+    :global(.walks) .close { position: fixed; }
+    :global(.walks .shade) { height: 104px; background: linear-gradient(#000 86%, #0000); } /* down past Close */
+    .world { mask-image: linear-gradient(#0000 100px, #000 220px, #000 40%, #0006 56%, #0000 95%); }
+    .facts { grid-template-columns: 1fr 1fr; gap: 20px; }
+    .rows > div { grid-template-columns: 1fr; }
+  }
+</style>

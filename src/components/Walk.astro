@@ -1,0 +1,138 @@
+---
+// A write-up as a walk into its project's room (scripts/walk.ts), one per project: the passages hang in the room and the
+// last is the contact. The film opens it over itself; on a project's own page it stands in for the plain version when the
+// browser can draw it and motion is welcome.
+import Contact from "./Contact.astro";
+const { project } = Astro.props;
+const { slug, name, event, video, tech, closing, source } = project;
+const commas = (s: string) => s.replaceAll(" · ", ", ");
+import { words } from "../words";
+const { built, rest } = words[slug];
+---
+
+<div class="walk" data-walk={slug} data-lenis-prevent tabindex="-1" role="region" aria-label={`${name}, the full write-up`}>
+  <div class="track">
+    <div class="hold">
+      <canvas aria-hidden="true"></canvas>
+      <div class="side" aria-hidden="true"></div>
+      <div class="side right" aria-hidden="true"></div>
+      <div class="side mid" aria-hidden="true"></div>
+      <div class="layer">
+        <div class="screen"><video src={video.src} poster={video.poster} muted loop playsinline preload="none" aria-label={video.label}></video></div>
+
+        <section class="stop">
+          <p class="label">What was built</p>
+          <h1 class="title">{name}</h1>
+          {built.map((text) => <p>{text}</p>)}
+          <dl>
+            <div><dt class="label">Made for</dt><dd>{commas(event)}</dd></div>
+            <div><dt class="label">Built with</dt><dd>{tech.join(", ")}</dd></div>
+          </dl>
+          <p class="ways-in">
+            {"href" in source && <a href={source.href} target="_blank" rel="noreferrer">Source on GitHub</a>}
+            <a href={`/projects/${slug}?plain`}>Read as a page</a>
+          </p>
+        </section>
+
+        {
+          rest.map(({ title, text }, i) => (
+            <section class:list={["stop", { right: i % 2 === 0 }]}>
+              <h2>{title}</h2>
+              {text.map((t) => <p>{t}</p>)}
+              {title === "Secure" && (
+                <>
+                  <p>Three logins each get only the access they need. You are signed in as <b>revora_api</b>, the one the website uses. Ask the database for something.</p>
+                  <div class="asks">
+                    <button type="button" data-ask="accepted" aria-pressed="false"><span class="label">[01]</span>Register an account</button>
+                    <button type="button" data-ask="refused" aria-pressed="false"><span class="label">[02]</span>Delete an account</button>
+                  </div>
+                  <div class="reply" aria-live="polite">
+                    <p data-reply="none">A replay of the rules in the source. Nothing here touches a real database.</p>
+                    <div data-reply="accepted" hidden><code>EXEC dbo.sp_RegisterUser</code><p>Accepted. It is the one way this login can add an account.</p></div>
+                    <div data-reply="refused" hidden><code>DELETE FROM dbo.Users</code><p>Msg 229: The DELETE permission was denied on the object 'Users', database 'INFODBM_REVORA', schema 'dbo'.</p></div>
+                  </div>
+                </>
+              )}
+            </section>
+          ))
+        }
+
+        <section class="stop">
+          <h2 class="label">What I learned</h2>
+          <p class="big">{closing}</p>
+        </section>
+
+        <section class="stop mid">
+          <p class="label">Contact</p>
+          <Contact />
+        </section>
+      </div>
+      <p class="cue label" aria-hidden="true">Scroll</p>
+    </div>
+  </div>
+</div>
+
+<style>
+  /* Its own scroller, over the film or the page; the header and Close stay in front */
+  .walk { position: fixed; z-index: 4; inset: 0; height: 100svh; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; outline: none; color: var(--fg); text-align: left; }
+  .walk::-webkit-scrollbar { display: none; }
+  .walk :focus-visible { outline-color: var(--fg); }
+  .leaving { overflow: hidden; pointer-events: none; }
+  .hold { position: sticky; top: 0; height: 100svh; overflow: hidden; }
+  .hold > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+  canvas { opacity: 0; transition: opacity 0.6s var(--ease); }
+  .ready canvas { opacity: 1; }
+  /* The dark behind a passage, on the side it hangs */
+  .side { opacity: 0; pointer-events: none; background: linear-gradient(90deg, #000000e0 15%, #000000a8 45%, #0000 78%); }
+  .side.right { background: linear-gradient(270deg, #000000e0 15%, #000000a8 45%, #0000 78%); }
+  .side.mid { background: radial-gradient(ellipse 62% 60% at 50% 50%, #000000d9 35%, #0000008c 70%, #0000); }
+  .screen { position: absolute; opacity: 0; transform-origin: 0 50%; transition: opacity 0.2s linear; }
+  /* The demo comes up over its own picture in the film, the same video on the same frame, so at once */
+  :is(.ready, .taking) .screen { opacity: 1; transition: none; }
+  .screen :global(video) { display: block; width: 100%; height: 100%; background: #111; }
+  /* Dark behind the header and Close, coming and going with the walk so the film's frame is never changed */
+  .hold::after { content: ""; position: absolute; inset: 0 0 auto; height: 84px; background: linear-gradient(#000 45%, #0000); opacity: 0; transition: opacity 0.6s var(--ease); pointer-events: none; }
+  .ready .hold::after { opacity: 1; }
+  .leaving .hold::after { opacity: 0; }
+  .off, .off :global(*) { pointer-events: none !important; }
+  .hold > .cue { top: auto; bottom: 28px; height: auto; color: #fff; text-align: center; pointer-events: none; opacity: 0; }
+  .stop { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 84px var(--edge) 64px; opacity: 0; will-change: transform, opacity; }
+  .stop.right { padding-left: max(50vw, 100% - var(--edge) - 36rem); }
+  /* The verbs of the work (Register, Review, Secure) are the big headings. The passages that frame them carry a small
+     label over big words instead, as the rest of the site does: the project's name first, what I learned last. */
+  .stop > .label { margin-bottom: 14px; color: inherit; }
+  .stop :is(h1.title, h2:not(.label)) { font-size: clamp(40px, 6vw, 92px); font-weight: 700; letter-spacing: -0.04em; line-height: 0.95; text-wrap: balance; }
+  .stop:not(.mid) :is(h1.title, h2:not(.label)) { margin-bottom: 24px; }
+  .stop:not(.mid) p { max-width: 33rem; font-size: clamp(17px, 1.45vw, 21px); font-weight: 500; letter-spacing: -0.015em; line-height: 1.42; text-wrap: pretty; }
+  .stop p + p { margin-top: 14px; }
+  .stop:not(.mid) .big { max-width: 36rem; font-size: clamp(28px, 3vw, 44px); font-weight: 700; letter-spacing: -0.035em; line-height: 1.1; text-wrap: balance; }
+  .stop dl { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; width: 100%; max-width: 33rem; margin-top: 28px; }
+  .stop dl > div { padding-top: 12px; border-top: 1px solid #ffffff4d; }
+  .stop dd { margin-top: 6px; font-size: 15px; font-weight: 500; line-height: 1.45; }
+  .stop:not(.mid) .ways-in { display: flex; gap: 28px; margin-top: 12px; font-size: 15px; }
+  .ways-in a { padding: 10px 0; text-decoration: underline 1px #777; text-underline-offset: 5px; }
+  /* The end: the film's own closing words, in the middle */
+  .stop.mid { align-items: center; text-align: center; }
+  .stop.mid > .label { margin-bottom: 22px; color: inherit; }
+  .stop.mid :global(.ask) { max-width: 16ch; margin-bottom: clamp(20px, 4vh, 36px); font-size: clamp(40px, min(5.6vw, 9vh), 88px); font-weight: 700; letter-spacing: -0.04em; line-height: 0.98; }
+  .stop.mid :global(:is(.resume, .email)) { text-decoration: underline 1px #777; text-underline-offset: 6px; }
+  .asks { width: 100%; max-width: 33rem; margin-top: 24px; border-bottom: 1px solid #ffffff4d; }
+  .asks button { display: flex; align-items: baseline; gap: 18px; width: 100%; padding: 12px 0; border-top: 1px solid #ffffff4d; font-size: clamp(19px, 1.7vw, 25px); font-weight: 600; letter-spacing: -0.02em; line-height: 1.3; text-align: left; transition: padding 0.3s var(--ease); }
+  .asks button:is(:hover, [aria-pressed="true"]) { padding-left: 14px; }
+  .reply { width: 100%; min-height: 108px; padding-top: 16px; }
+  .stop .reply p { font-size: 15px; letter-spacing: -0.005em; line-height: 1.45; color: #ffffffd9; }
+  .reply code { display: block; margin-bottom: 4px; font: inherit; font-weight: 700; }
+  @media (max-width: 767.98px) {
+    .hold::after { height: calc(104px + env(safe-area-inset-top)); background: linear-gradient(#000 86%, #0000); }
+    .side { background: linear-gradient(0deg, #000000e6 45%, #0000 92%); }
+    .stop, .stop.right { justify-content: flex-end; padding: 120px 20px 64px; }
+    .stop.mid { justify-content: center; padding: 100px 20px 64px; }
+    .stop.mid :global(.ask) { font-size: 38px; }
+    .stop:not(.mid) :is(h1.title, h2:not(.label)) { margin-bottom: 16px; font-size: 40px; }
+    .stop dl { gap: 16px; margin-top: 18px; }
+    .stop:not(.mid) .ways-in { margin-top: 6px; }
+    .ways-in a { padding: 12px 0; }
+    .reply { min-height: 120px; }
+    .hold > .cue { bottom: calc(20px + env(safe-area-inset-bottom)); }
+  }
+</style>

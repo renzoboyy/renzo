@@ -1,0 +1,40 @@
+---
+import "../styles.css";
+const {
+  title, style, bodyClass,
+  description = "I'm Renz, an Information Systems student in Manila. I design databases and build the backends that run on them.",
+  image = "/og/home.jpg", imageAlt = "Jed Lawrence Engbino, drawn in white points of light on black",
+} = Astro.props;
+const at = (path: string) => new URL(path, Astro.site).href;
+---
+<!doctype html>
+<html lang="en" style={style}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={at(Astro.url.pathname)} />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#000000" />
+    <script is:inline>document.documentElement.classList.add("js")</script>
+    <!-- What a shared link shows -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Jed Lawrence Engbino" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={at(Astro.url.pathname)} />
+    <meta property="og:image" content={at(image)} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={imageAlt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  </head>
+  <body class={bodyClass}>
+    <slot />
+  </body>
+</html>
