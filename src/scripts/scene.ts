@@ -202,23 +202,21 @@ export async function start() {
     // The stills load once, when first asked for
     const stillTex: (THREE.Texture | null)[] = p.stills.map(() => null);
     const tex = (k: number) => (k === 0 ? t.coverOwn.map.value : (stillTex[k - 1] ??= loader.load(p.stills[k - 1], (tx) => renderer.initTexture(tx))));
-    // A write-up's slides: a frame from each passage's part of the demo, for the panes not in front (the one in front plays)
+    // A write-up's slides: a frame from each passage's part of the demo (public/stills/<folder>/part-<k>.jpg), for the
+    // panes not in front (the one in front plays). Loaded and uploaded during LOADING, so no pane is ever blank.
     const frames: THREE.Texture[] = [];
-    const grab = async () => {
-      if (frames.length || !p.video || !parts[p.slug]) return;
-      const v = Object.assign(document.createElement("video"), { muted: true, preload: "auto", src: p.video.src });
-      await new Promise((r) => v.addEventListener("loadeddata", r, { once: true }));
-      for (const [from] of parts[p.slug]) {
-        v.currentTime = from + 0.4;
-        await new Promise((r) => v.addEventListener("seeked", r, { once: true }));
-        const c = Object.assign(document.createElement("canvas"), { width: 960, height: 540 });
-        c.getContext("2d")!.drawImage(v, 0, 0, 960, 540);
-        const f = new THREE.CanvasTexture(c);
-        renderer.initTexture(f);
-        frames.push(f);
-      }
-      v.removeAttribute("src");
-    };
+    let grabbing: Promise<unknown> | null = null;
+    const grab = () =>
+      (grabbing ??= !p.video || !parts[p.slug]
+        ? Promise.resolve()
+        : Promise.all(
+            parts[p.slug].slice(1).map((_, j) =>
+              loader.loadAsync(`/stills/${p.video!.src.split("/").at(-2)}/part-${j + 1}.jpg`).then((f) => {
+                renderer.initTexture(f);
+                frames[j + 1] = f;
+              }, () => {}),
+            ),
+          ));
     // Slide 0 is the demo itself, playing; the others hold still, as Fojcik's images do (a still from the demo until grabbed)
     const passTex = (k: number) => (k === 0 ? t.coverOwn.map.value : frames[k] ?? tex(((k - 1) % p.stills.length) + 1));
     // Closing puts the tile back on its drum frame, not wherever the open project left the demo
@@ -354,13 +352,16 @@ export async function start() {
           r.setEnd(n, w.index + w[0].length);
           const t = up ? w[0].toUpperCase() : w[0], b = r.getBoundingClientRect(), m = x.measureText(t);
           if (b.width < 0.5) continue;
-          x.fillText(t, b.left, b.top + (b.height + m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2);
+          const base = b.top + (b.height + m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2;
+          x.fillText(t, b.left, base);
+          // the resume link's underline, under the word and the space after it
+          if (css.textDecorationLine.includes("underline")) x.fillRect(b.left, base + parseFloat(css.textUnderlineOffset || "0"), b.width + (w.index + w[0].length < n.length ? parseFloat(css.fontSize) * 0.3 : 0), 1);
         }
       }
     };
     words(heading, "#f2f2f2");
     if (full) {
-      for (const el of intro.querySelectorAll(".meta, .statement, .open")) words(el);
+      for (const el of intro.querySelectorAll(".meta, .statement, .role, .cv, .open")) words(el);
     }
     const tex = new THREE.CanvasTexture(c);
     tex.generateMipmaps = false; // it is drawn at its own size
@@ -506,8 +507,6 @@ export async function start() {
   const bar = document.querySelector<HTMLElement>(".bar")!;
   let shownProg = "", shownLast = "";
   const contactStage = document.querySelector<HTMLElement>('[data-stage="2"]')!;
-  const cap = document.querySelector<HTMLElement>("[data-cap]")!, capShape = cap.querySelector("[data-cap-shape]")!;
-  const SHAPES = ["[00] Jed", "[01] Databases", "[02] Backend", "[03] Frontend", "[04] APIs"]; // hero.ts's shapes, in order
   let printed = clock.textContent;
   new MutationObserver(async () => {
     if (clock.textContent === printed || !cards) return;
@@ -553,7 +552,6 @@ export async function start() {
       restore = null;
       snap?.stop();
       lenis?.lock(); // an open project keeps the drum where it is
-      if (writeUp[projects[k].slug] === "slides") setTimeout(() => route === k && media[k].grab(), 900); // the write-up's frames, once the project has settled
       goTile(k + 1);
     } else {
       focusPanel = false;
@@ -790,9 +788,10 @@ export async function start() {
   const toggleInert = (el: Element, inert: boolean) => el.toggleAttribute("inert", inert);
   // Where an open project's demo sits on screen
   const shotBox = (): Box => {
-    // Fojcik's size, measured at 1440 x 900: the image in front is 39% of the width
-    const hv = phone ? ((vw - 32) * 9) / 16 : Math.min(vh * 0.5, (vw * 0.39 * 9) / 16), wv = (hv * 16) / 9;
-    const cy = phone ? vh * 0.4 : vh * 0.5; // centred in the room, clear of the light strip coming down the ceiling
+    // Fojcik's size, measured at 1440 x 900: the image in front is 39% of the width; on a phone (390 x 664) 65.5% of
+    // the width, its middle 47% down, clear of the title above and the panel below, the room around it in view
+    const hv = phone ? (vw * 0.655 * 9) / 16 : Math.min(vh * 0.5, (vw * 0.39 * 9) / 16), wv = (hv * 16) / 9;
+    const cy = phone ? vh * 0.47 : vh * 0.5; // centred in the room, clear of the light strip coming down the ceiling
     return { x0: vw / 2 - wv / 2, y0: cy - hv / 2, x1: vw / 2 + wv / 2, y1: cy + hv / 2 };
   };
   const corners = [[-Q / 2, H / 2], [Q / 2, H / 2], [Q / 2, -H / 2], [-Q / 2, -H / 2]];
@@ -930,7 +929,7 @@ export async function start() {
       roll: still ? 0.04 : 0.13 * clamp(fromOpen / (OV + SWITCH - 0.45)),
       // Past Skills the riser rolls about 50 degrees as the camera falls, and a window in it opens onto the night city
       turn: still ? 0 : ROLL * turnAt(lay, v), portal: still ? 0 : portal, off: still ? 1 : powerOff,
-      nx: lookX, ny: lookY, instant: jump || still,
+      nx: lookX, ny: lookY, cur: pointer.on && !still ? [lookX, -lookY] : null, instant: jump || still,
     });
     // The one light left on: beside the resume, once the city is all but dark
     const last = clamp((powerOff - 0.85) / 0.15).toFixed(2);
@@ -963,15 +962,6 @@ export async function start() {
     hall.wall.visible = !filling;
     // The hero's points move only while its tile is on screen
     if (hero.seen) heroScene.update((heroTime += dt), hx, hy, pointer.on && route === null && open0 > 0.999, still);
-    // The caption rides under the sculpture's box, once it has formed and while the hero is open
-    const capBox = hero.seen && route === null && open0 > 0.999 && !still ? heroScene.onScreen(vw, vh) : null;
-    cap.classList.toggle("on", !!capBox);
-    if (capBox) {
-      const k = heroScene.current();
-      if (capShape.textContent !== SHAPES[k]) capShape.textContent = SHAPES[k] ?? "";
-      const t = `translate(${Math.round((capBox[0] + capBox[2]) / 2 - cap.offsetWidth / 2)}px, ${Math.round(Math.min(vh - 56, capBox[3]))}px)`;
-      if (cap.style.transform !== t) cap.style.transform = t; // centred under the sculpture
-    }
 
     // Rooms behind the open portals: layout of the video. The pointer does nothing to it.
     let projEntry = 0;
@@ -987,7 +977,8 @@ export async function start() {
         const sb = shotBox(), hv = sb.y1 - sb.y0, wv = sb.x1 - sb.x0, cy = (sb.y0 + sb.y1) / 2;
         // A write-up's strip stands at 0.8 of the demo's size, as Fojcik's does, so its neighbours are in view
         const ri = t.i - 1;
-        shrink[ri] += ((reading[ri] ? 0.8 : 1) - shrink[ri]) * (jump ? 1 : Math.min(1, dt * 6));
+        // (0.75 on a phone, where the lens is twice as strong, so the strip stays clear of the title above it)
+        shrink[ri] += ((reading[ri] ? (phone ? 0.75 : 0.8) : 1) - shrink[ri]) * (jump ? 1 : Math.min(1, dt * 6));
         const w = mix(Q, wv * wp * shrink[ri], e), h = mix(H, hv * wp * shrink[ri], e);
         t.room.video.scale.set(w, h, 1);
         t.room.video.position.y = e * (vh / 2 - cy) * wp;
@@ -1438,6 +1429,12 @@ export async function start() {
   });
 
   measure();
+  // A refresh starts the film over: back to the top, through LOADING
+  const reload = (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "reload";
+  if (reload) {
+    history.replaceState(null, "", location.pathname);
+    wrapper.scrollTop = 0;
+  }
   // Back from a project's page, or a link to a part of the page: arrive there
   const params = new URLSearchParams(location.search), back = params.get("work");
   const linked = routeFromHash();
@@ -1460,13 +1457,13 @@ export async function start() {
     root.classList.add("scene-on");
     frame = requestAnimationFrame(loop);
   };
-  // LOADING plays once a visit: coming back to the home page later in the same tab skips it
-  const seen = sessionStorage.getItem("loaded") === "1";
+  // LOADING plays once a visit: coming back to the home page later in the same tab skips it (a refresh does not)
+  const seen = !reload && sessionStorage.getItem("loaded") === "1";
   if (still || wrapper.scrollTop > 0 || seen) {
     if (wrapper.scrollTop > 0) root.classList.add("arriving");
     heroScene.skip();
     const room = route === null ? null : tiles[route + 1].room.scene.userData.wake?.();
-    await Promise.race([warm(() => wait(0), () => {}), wait(20000)]);
+    await Promise.race([Promise.all([warm(() => wait(0), () => {}), ...media.map((m) => m.grab())]), wait(20000)]);
     // A linked project's room starts dressed, if its textures come soon
     if (room) await Promise.race([room, wait(1500)]);
     while (uploadOne(renderer));
@@ -1482,7 +1479,7 @@ export async function start() {
       dress();
     });
     begin();
-    await Promise.race([warm(() => new Promise(requestAnimationFrame), (p) => heroScene.load(p)), wait(20000)]);
+    await Promise.race([Promise.all([warm(() => new Promise(requestAnimationFrame), (p) => heroScene.load(p)), ...media.map((m) => m.grab())]), wait(20000)]);
     heroScene.load(1);
   }
   // Nothing renders or plays while the tab is hidden

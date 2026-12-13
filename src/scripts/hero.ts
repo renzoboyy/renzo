@@ -274,6 +274,8 @@ export function makeHero() {
   back.rotation.x = Math.PI / 2;
   back.position.z = -9;
   scene.add(floor, back);
+  // the grid stays dark behind LOADING and comes up with the page's words
+  const gridMats = [floor, back].map((g) => Object.assign(g.material as THREE.LineBasicMaterial, { transparent: true, opacity: 0 }));
 
   // The sculpture, which starts as the loading screen (shape LOAD, outside the cycle)
   const db = disks(), shapes = [portrait(db), db, graph(), frame(), apis()], CYCLE = shapes.length, LOAD = shapes.push(loader()) - 1;
@@ -392,7 +394,9 @@ export function makeHero() {
       }
     } else if (chosen === null && !still && time - since > HOLD + FLOW + SPREAD) go((cur + 1) % CYCLE, time);
     // The page's words come up once the points have mostly reached the first shape
-    (words.material as THREE.ShaderMaterial).uniforms.amount.value = doneAt < -1 ? 1 : doneAt < 0 ? 0 : Math.min(1, Math.max(0, (time - doneAt - 0.9) / 0.8));
+    const up = doneAt < -1 ? 1 : doneAt < 0 ? 0 : Math.min(1, Math.max(0, (time - doneAt - 0.9) / 0.8));
+    (words.material as THREE.ShaderMaterial).uniforms.amount.value = up;
+    for (const m of gridMats) m.opacity = up;
 
     // Turn to face the pointer, damped
     const k = still ? 1 : 1 - Math.exp(-dt * 4);

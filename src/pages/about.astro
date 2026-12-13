@@ -18,6 +18,7 @@ const when = (s: (typeof schools)[number]) => [s.period, s.detail, ...(s.honors 
 ---
 
 <Page about title="About, Jed Lawrence Engbino">
+  <canvas class="field" aria-hidden="true"></canvas>
   <p class="label">About</p>
   <h1>I build the systems a business runs on.</h1>
 
@@ -69,7 +70,45 @@ const when = (s: (typeof schools)[number]) => [s.period, s.detail, ...(s.honors 
   </section>
 </Page>
 
+<script>
+  // A field of points behind the page, like the hero's sculpture: they drift a little, and part and light up around the
+  // pointer, then spring back. Still with reduced motion.
+  const c = document.querySelector<HTMLCanvasElement>(".field")!, x = c.getContext("2d")!;
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const GAP = 28, pts: { x: number; y: number; dx: number; dy: number; l: number }[] = [];
+  let w = 0, h = 0, dpr = 1, px = -1e4, py = -1e4, ink = "#fff";
+  const size = () => {
+    dpr = Math.min(2, devicePixelRatio);
+    w = c.width = innerWidth * dpr; h = c.height = innerHeight * dpr;
+    ink = getComputedStyle(document.body).color;
+    pts.length = 0;
+    for (let y = GAP / 2; y < innerHeight; y += GAP) for (let i = GAP / 2; i < innerWidth; i += GAP) pts.push({ x: i, y, dx: 0, dy: 0, l: 0 });
+  };
+  addEventListener("resize", size);
+  addEventListener("pointermove", (e) => { px = e.clientX; py = e.clientY; });
+  document.addEventListener("pointerleave", () => { px = py = -1e4; });
+  size();
+  const frame = (t: number) => {
+    x.clearRect(0, 0, w, h);
+    x.fillStyle = ink;
+    for (const p of pts) {
+      const ex = p.x - px, ey = p.y - py, d2 = ex * ex + ey * ey, near = Math.exp(-d2 / 9000);
+      const d = Math.sqrt(d2) || 1;
+      // pushed out from the pointer, pulled home, with a slow drift of their own
+      p.dx += (ex / d) * near * 2.4 - p.dx * 0.08;
+      p.dy += (ey / d) * near * 2.4 - p.dy * 0.08;
+      p.l += (near - p.l) * 0.1;
+      const sx = p.x + p.dx + Math.sin(t / 2400 + p.y * 0.02) * 1.5, sy = p.y + p.dy + Math.cos(t / 2800 + p.x * 0.02) * 1.5;
+      x.globalAlpha = 0.12 + 0.75 * p.l;
+      x.fillRect(sx * dpr, sy * dpr, (1 + 1.5 * p.l) * dpr, (1 + 1.5 * p.l) * dpr);
+    }
+    if (!still) requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+</script>
+
 <style>
+  .field { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
   :global(.page) > .label { margin-bottom: 22px; color: inherit; }
   h1 { max-width: 14ch; }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }

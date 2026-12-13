@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { SQL } from "./sql";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { lights } from "./rooms";
 
 // The closing tile's world: three shots, built from code, solid, lit, foggy, strictly grey.
 // Scrolling down sinks the camera; A and B lie on one vertical line, B below A.
@@ -9,10 +10,9 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 //   B, for Skills: a building's cable riser, a square shaft whose walls carry ladder trays of cables, conduits and
 //      junction boxes, lit by their blinking link lights. As the camera falls on, it rolls about the view (Fojcik's city
 //      does the same).
-//   C, for Contact: a city at night, seen first through a window that opens in the middle of the riser, tilted with
-//      its roll, and grows and straightens until it fills the screen. The camera flies down a street between towers of
-//      lit windows, and the city twists about the street ahead (Fojcik's city does the same), so the far blocks curl up
-//      overhead into a tube; as the scroll runs out the windows go out until the city is dark.
+//   C, for Contact: a night rooftop (its parapet along the bottom) over a city of towers with a few lit windows, seen
+//      first through a window that opens in the middle of the riser, tilted with its roll, and grows and straightens
+//      until it fills the screen. The pointer lights the windows around it.
 // A and B are endless: their modules are recycled modulo the step, so the camera can sink forever.
 // A hard horizontal wipe, climbing from the bottom, switches from A to B per pixel. The film finish (lens, grain,
 // vignette) is the site's own final pass (FILM_F), over this and everything else.
@@ -37,156 +37,6 @@ function tone(g: THREE.BufferGeometry, v: number) {
 // The city at night: towers either side of a long street, each face a grid of windows, some lit. Everything is
 // twisted about the street's axis by how far ahead of the camera it stands (uTwist radians a unit), so the far blocks
 // curl up overhead. power(camZ, off): where the camera is, and how far the windows have gone out (0..1).
-function twistCity(scene: THREE.Scene) {
-  const rand = rng(91), towers: { x: number; z: number; w: number; d: number; h: number }[] = [];
-  for (let z = 4; z > -150; z -= 4.6)
-    for (const side of [-1, 1])
-      for (const lane of [5.2, 10, 15.5]) {
-        if (rand() < 0.12) continue;
-        const w = 2.6 + rand() * 1.6, d = 2.6 + rand() * 1.4, h = 7 + rand() * rand() * 38 + (lane === 5.2 ? 0 : 6);
-        towers.push({ x: side * (lane + rand() * 0.8), z: z + (rand() - 0.5) * 1.2, w, d, h });
-      }
-  const geo = new THREE.BoxGeometry(1, 1, 1);
-  geo.translate(0, 0.5, 0);
-  const uni = { uTwist: { value: 0.011 }, uCamZ: { value: 0 }, uPivot: { value: 5 }, uOff: { value: 0 }, uFog: { value: 0.018 } };
-  const mat = new THREE.ShaderMaterial({
-    uniforms: uni,
-    vertexShader: `attribute float seed; uniform float uTwist, uCamZ, uPivot; varying vec3 vL, vN; varying float vSeed, vDepth;
-      void main(){
-        vec3 sc=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
-        vL=position*sc; vN=normal; vSeed=seed;
-        vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);
-        float a=uTwist*max(0.,uCamZ-w.z);
-        vec2 r=w.xy-vec2(0.,uPivot); float c=cos(a), s=sin(a);
-        w.xy=vec2(c*r.x-s*r.y,s*r.x+c*r.y)+vec2(0.,uPivot);
-        vec4 mv=viewMatrix*w; vDepth=-mv.z;
-        gl_Position=projectionMatrix*mv;
-      }`,
-    fragmentShader: `uniform float uOff, uFog; varying vec3 vL, vN; varying float vSeed, vDepth;
-      float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7))+vSeed*17.3)*43758.5453); }
-      void main(){
-        vec3 col=vec3(.05+.05*abs(vN.x)+.02*vN.z);
-        if(abs(vN.y)<.5){
-          vec2 q=vec2(abs(vN.x)>.5?vL.z:vL.x, vL.y)/vec2(.62,.9);
-          vec2 cell=floor(q), f=fract(q);
-          float inside=step(.18,f.x)*step(f.x,.82)*step(.2,f.y)*step(f.y,.78)*step(1.,vL.y);
-          float r=h(cell+floor(vN.xz*3.)*7.);
-          float lit=step(.68,r)*step(uOff*1.02,fract(r*13.7));
-          col+=inside*(lit*(.55+.4*fract(r*7.1))+(1.-lit)*.03);
-        }
-        float fog=1.-exp(-pow(uFog*vDepth,2.));
-        gl_FragColor=vec4(mix(col,vec3(.11),fog),1.);
-      }`,
-  });
-  const mesh = new THREE.InstancedMesh(geo, mat, towers.length);
-  const seeds = new Float32Array(towers.length), m = new THREE.Matrix4();
-  towers.forEach((t, i) => {
-    mesh.setMatrixAt(i, m.compose(new THREE.Vector3(t.x, 0, t.z), new THREE.Quaternion(), new THREE.Vector3(t.w, t.h, t.d)));
-    seeds[i] = i * 1.37;
-  });
-  geo.setAttribute("seed", new THREE.InstancedBufferAttribute(seeds, 1));
-  mesh.frustumCulled = false;
-  scene.add(mesh);
-  // The night sky: a grey glow low over the street, black above
-  const c = document.createElement("canvas");
-  c.width = 4;
-  c.height = 256;
-  const g = c.getContext("2d")!, grad = g.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0, "#000");
-  grad.addColorStop(0.55, "#0b0b0b");
-  grad.addColorStop(1, "#1e1e1e");
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 4, 256);
-  const sky = new THREE.CanvasTexture(c);
-  sky.colorSpace = THREE.SRGBColorSpace;
-  scene.background = sky;
-
-  // Street life, bent by the same twist: a wet road with the light trails of traffic and pools of lamplight, and lamps
-  // along both kerbs. The traffic is scrubbed by the scroll, not by the clock: scroll on and the cars on the left come
-  // at you, white, while the ones on the right pull away ahead, dimmer; stop and the street holds still.
-  const TWIST = `uniform float uTwist, uCamZ, uPivot; varying vec3 vW; varying float vDepth;
-    vec4 twist(vec4 w){
-      vW=w.xyz;
-      float a=uTwist*max(0.,uCamZ-w.z);
-      vec2 r=w.xy-vec2(0.,uPivot); float c=cos(a), s=sin(a);
-      w.xy=vec2(c*r.x-s*r.y,s*r.x+c*r.y)+vec2(0.,uPivot);
-      vec4 mv=viewMatrix*w; vDepth=-mv.z;
-      return projectionMatrix*mv;
-    }`;
-  const LAMP_GAP = 9, KERB = 3.4;
-  const street = { ...uni, uScrub: { value: 0 } };
-  const road = new THREE.Mesh(
-    new THREE.PlaneGeometry(44, 170, 1, 170).rotateX(-Math.PI / 2).translate(0, 0, -72),
-    new THREE.ShaderMaterial({
-      uniforms: street,
-      vertexShader: `${TWIST} void main(){ gl_Position=twist(modelMatrix*vec4(position,1.)); }`,
-      fragmentShader: `uniform float uScrub, uOff, uFog; varying vec3 vW; varying float vDepth;
-        float hh(float n){ return fract(sin(n*91.7)*43758.5453); }
-        // one lane of cars: streaks running along z, brightest at the car's front; dir -1 runs toward the camera
-        float lane(float x0, float dir, float speed, float seed){
-          float dx=vW.x-x0, across=exp(-dx*dx/.025)+.4*exp(-dx*dx/.5);
-          float u=(vW.z*dir+uScrub*speed)/23.+seed, s=fract(u), k=floor(u);
-          return across*smoothstep(0.,.02,s)*pow(1.-s,1.6)*step(.25,hh(k+seed*13.));
-        }
-        void main(){
-          float x=abs(vW.x), onRoad=step(x,KERB);
-          vec3 col=vec3(mix(.07,.03,onRoad));
-          // the dashed middle line and the kerbs
-          col+=onRoad*.1*step(abs(vW.x),.06)*step(.5,fract(vW.z/3.));
-          col+=.08*(1.-smoothstep(0.,.08,abs(x-KERB)));
-          // pools of lamplight, smeared toward the camera as on a wet road
-          float zl=vW.z-(floor((vW.z+${(LAMP_GAP / 2).toFixed(1)})/${LAMP_GAP.toFixed(1)})*${LAMP_GAP.toFixed(1)}), dl=x-(KERB-.3);
-          float idx=floor((vW.z+${(LAMP_GAP / 2).toFixed(1)})/${LAMP_GAP.toFixed(1)})+step(0.,vW.x)*.5;
-          float on=step(uOff*1.02,hh(idx+3.));
-          col+=on*(.22*exp(-(dl*dl)/.9-zl*zl/5.)+.12*exp(-(dl*dl)/.08-zl*zl/26.));
-          // the cars' long-exposure trails, and their sheen on the wet road
-          float t=lane(-1.5,-1.,1.4,.1)+lane(-.7,-1.,1.8,.47);
-          float b=lane(.7,1.,1.9,.3)+lane(1.5,1.,1.6,.71);
-          col+=onRoad*(t*1.3+b*.7);
-          float fog=1.-exp(-pow(uFog*vDepth,2.));
-          gl_FragColor=vec4(mix(col,vec3(.11),fog),1.);
-        }`.replace(/KERB/g, KERB.toFixed(2)),
-    }),
-  );
-  road.frustumCulled = false;
-  scene.add(road);
-  // The lamps: a dark pole and a bright head over the road, one every LAMP_GAP down both kerbs
-  const lampAt: THREE.Vector3[] = [];
-  for (let z = 4, i = 0; z > -150; z -= LAMP_GAP, i++) for (const side of [-1, 1]) lampAt.push(new THREE.Vector3(side * KERB, 0, Math.round(z / LAMP_GAP) * LAMP_GAP));
-  const lampMat = (body: boolean) =>
-    new THREE.ShaderMaterial({
-      uniforms: street,
-      vertexShader: `${TWIST} attribute float idx; varying float vIdx; void main(){ vIdx=idx; gl_Position=twist(modelMatrix*instanceMatrix*vec4(position,1.)); }`,
-      fragmentShader: `uniform float uOff, uFog; varying float vIdx; varying float vDepth;
-        void main(){
-          float on=step(uOff*1.02,fract(sin((vIdx+3.)*91.7)*43758.5453));
-          vec3 col=vec3(${body ? ".06" : ".12+.85*on"});
-          float fog=1.-exp(-pow(uFog*vDepth,2.));
-          gl_FragColor=vec4(mix(col,vec3(.11),fog),1.);
-        }`,
-    });
-  for (const body of [true, false]) {
-    const g2 = body ? new THREE.BoxGeometry(0.1, 4.2, 0.1).translate(0, 2.1, 0) : new THREE.BoxGeometry(0.7, 0.09, 0.26).translate(0, 4.2, 0);
-    const lamps = new THREE.InstancedMesh(g2, lampMat(body), lampAt.length), idx = new Float32Array(lampAt.length);
-    lampAt.forEach((p, i) => {
-      // the head leans out over the road; its index matches the pool it casts
-      const x = body ? p.x : p.x - Math.sign(p.x) * 0.3;
-      lamps.setMatrixAt(i, m.makeTranslation(x, 0, p.z));
-      idx[i] = Math.floor((p.z + LAMP_GAP / 2) / LAMP_GAP) + (p.x > 0 ? 0.5 : 0);
-    });
-    g2.setAttribute("idx", new THREE.InstancedBufferAttribute(idx, 1));
-    lamps.frustumCulled = false;
-    scene.add(lamps);
-  }
-  return {
-    power(camZ: number, off: number) {
-      uni.uCamZ.value = camZ;
-      uni.uOff.value = off;
-      street.uScrub.value = -camZ; // the camera's own travel, which the scroll drives
-    },
-  };
-}
-
 export function concrete() {
   const n = 256, c = document.createElement("canvas");
   c.width = c.height = n;
@@ -567,10 +417,90 @@ export function makeEnding(renderer: THREE.WebGLRenderer) {
     cores.renderOrder = 2;
   }
 
-  /* ── C: the city at night ── */
-  const sceneC = new THREE.Scene();
-  const camC = new THREE.PerspectiveCamera(58, 1, 0.1, 220);
-  const city = twistCity(sceneC);
+  /* ── C: the rooftop. A parapet and a rail at the bottom of the frame, a water tank, and beyond them a city of towers
+     going into the haze, almost every window dark ── */
+  const sceneC = new THREE.Scene(), FOG_C = 0.0042, HAZE = 0.17;
+  sceneC.background = new THREE.Color(HAZE * 0.35, HAZE * 0.35, HAZE * 0.35);
+  const camC = new THREE.PerspectiveCamera(52, 1, 0.1, 700);
+  // The sky: dark overhead, the city's glow at the horizon
+  const sky = new THREE.Mesh(
+    new THREE.PlaneGeometry(2400, 500),
+    new THREE.ShaderMaterial({
+      vertexShader: "varying float vY; void main(){ vY=position.y; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
+      fragmentShader: `varying float vY; void main(){ float t=clamp((vY+250.)/500.,0.,1.); gl_FragColor=vec4(vec3(${HAZE.toFixed(3)}*1.3*exp(-max(t-.47,0.)*9.)+.012),1.); }`,
+      depthWrite: false,
+    }),
+  );
+  sky.position.set(0, 0, -620);
+  sky.renderOrder = -1;
+  // The towers: unit boxes stood on their bases, each wall drawn with storeys of windows in the shader, a few lit.
+  // The pointer lights the windows around it, each at its own threshold, so they switch on one by one and go dark
+  // one by one as its trail fades; a window right at its threshold buzzes like an old tube.
+  const TRAIL = 24, trail = Array.from({ length: TRAIL }, () => new THREE.Vector3(9, 9, 0));
+  let trailHead = 1;
+  const uVP = { value: new THREE.Matrix4() }, uAspect = { value: 1 };
+  const towerMat = new THREE.ShaderMaterial({
+    uniforms: { uDens: { value: FOG_C }, uHaze: { value: HAZE }, uTime, uVP, uAspect, uTrail: { value: trail } },
+    vertexShader: `varying vec3 vW, vN; varying float vSeed;
+      void main(){
+        vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);
+        vW=w.xyz; vN=normal; vSeed=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453);
+        gl_Position=projectionMatrix*viewMatrix*w;
+      }`,
+    fragmentShader: `uniform float uDens, uHaze, uTime, uAspect; uniform mat4 uVP; uniform vec3 uTrail[${TRAIL}];
+      varying vec3 vW, vN; varying float vSeed;
+      float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+      void main(){
+        float face=.5+.5*dot(vN,normalize(vec3(-.5,.4,.7)));
+        float c=.07+.09*face;
+        if(abs(vN.y)<.5){
+          float along=abs(vN.x)>.5?vW.z:vW.x;
+          vec2 cell=floor(vec2(along/1.7,vW.y/3.1)), f=fract(vec2(along/1.7,vW.y/3.1));
+          float win=step(.18,f.x)*step(f.x,.82)*step(.22,f.y)*step(f.y,.72);
+          float lit=step(.9,h(cell+vSeed*91.));
+          // Where this window sits on screen, and how warm the pointer's trail is there
+          vec3 mid=abs(vN.x)>.5?vec3(vW.x,(cell.y+.5)*3.1,(cell.x+.5)*1.7):vec3((cell.x+.5)*1.7,(cell.y+.5)*3.1,vW.z);
+          vec4 q=uVP*vec4(mid,1.); vec2 sp=q.xy/q.w; float heat=0.;
+          for(int i=0;i<${TRAIL};i++){ vec2 e=(sp-uTrail[i].xy)*vec2(uAspect,1.); heat=max(heat,uTrail[i].z*exp(-dot(e,e)*28.)); }
+          float thr=.12+.85*h(cell*3.7+vSeed*13.), m=heat-thr;
+          float buzz=m<.06?step(.45,h(vec2(floor(uTime*16.),cell.x+cell.y*7.+vSeed))):1.;
+          // Dimmer right behind the centred Contact words, so they stay readable
+          float calm=mix(.45,1.,max(smoothstep(.35,.6,abs(sp.x)),smoothstep(.5,.75,abs(sp.y))));
+          lit=max(lit,step(0.,m)*buzz*calm);
+          c=mix(c,.025,win)+win*lit*(.6+.6*h(cell*1.7+3.));
+        }
+        float d=length(vW-cameraPosition);
+        gl_FragColor=vec4(vec3(mix(c,uHaze,1.-exp(-pow(d*uDens,2.)))),1.);
+      }`,
+  });
+  const cityGroup = new THREE.Group(), r3 = rng(41), tops: THREE.Vector3[] = [];
+  {
+    const cells: THREE.Matrix4[] = [], m = new THREE.Matrix4();
+    for (let z = -26; z > -520; z -= 11)
+      for (let x = -360; x < 360; x += 11) {
+        if (r3() < 0.12) continue;
+        const w = 5 + r3() * 4.5, dpt = 5 + r3() * 4.5, tall = r3() < 0.06, hgt = tall ? 70 + r3() * 40 : 18 + r3() * r3() * 55;
+        const px = x + (r3() - 0.5) * 3, pz = z + (r3() - 0.5) * 3;
+        cells.push(m.clone().compose(new THREE.Vector3(px, -62, pz), new THREE.Quaternion(), new THREE.Vector3(w, hgt, dpt)));
+        if (tall) tops.push(new THREE.Vector3(px, -62 + hgt + 0.6, pz));
+      }
+    const city = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), towerMat, cells.length);
+    cells.forEach((c, i) => city.setMatrixAt(i, c));
+    city.frustumCulled = false;
+    cityGroup.add(city, lights(tops, { size: 1.4, blink: 0.6, strength: 0.8, fog: FOG_C * 0.6 }));
+  }
+  // The rooftop in front: the parapet and the roof
+  const roofY = -1.75, wallZ = -2.4;
+  const roofParts: THREE.BufferGeometry[] = [];
+  const put = (g: THREE.BufferGeometry, x: number, y: number, z: number, shade: number) => roofParts.push(tone(g.translate(x, y, z), shade));
+  put(new RoundedBoxGeometry(24, 0.95, 0.32, 2, 0.04), 0, roofY + 0.475, wallZ, 0.8);
+  put(new THREE.BoxGeometry(24, 0.04, 10), 0, roofY - 0.02, wallZ + 5, 0.45);
+  const roof = new THREE.Mesh(mergeGeometries(roofParts.map((g) => (g.index ? g.toNonIndexed() : g)))!, new THREE.MeshStandardMaterial({ color: 0x9a9a9a, roughness: 0.92, vertexColors: true, map: concrete() }));
+  const moon = new THREE.DirectionalLight(0xffffff, 1.1);
+  moon.position.set(-6, 8, 4);
+  const doorLamp = new THREE.PointLight(0xffffff, 5, 9, 1.6); // a lamp over the stair door behind, on the left
+  doorLamp.position.set(-3.5, roofY + 2.6, 2.5);
+  sceneC.add(sky, cityGroup, roof, moon, doorLamp, new THREE.HemisphereLight(0xffffff, 0x000000, 0.3));
 
   /* ── The composite: the shots, the wipe and the window ── */
   const [tA, tB, tC] = [0, 1, 2].map(() => new THREE.WebGLRenderTarget(2, 2, { samples: 4 }));
@@ -624,7 +554,7 @@ export function makeEnding(renderer: THREE.WebGLRenderer) {
 
   // time: seconds; travel: units flown; wipe: 0..1; roll: radians; turn: the riser's roll, radians; portal: how far the
   // window onto C has opened (0..1); off: how far the office's lights have gone out (0..1); nx, ny: the pointer in -1..1
-  function update(o: { time: number; dt: number; travel: number; wipe: number; roll: number; turn: number; portal: number; off: number; nx: number; ny: number; instant: boolean }) {
+  function update(o: { time: number; dt: number; travel: number; wipe: number; roll: number; turn: number; portal: number; off: number; nx: number; ny: number; cur: [number, number] | null; instant: boolean }) {
     uTime.value = o.time;
     const k = o.instant ? 1 : 1 - Math.exp(-5 * o.dt);
     pan.x += (o.nx - pan.x) * k;
@@ -648,11 +578,22 @@ export function makeEnding(renderer: THREE.WebGLRenderer) {
     strips.position.y = -o.travel;
     lampB.position.set(0, -o.travel - 2.6, -0.6);
     lampB2.position.set(0, -o.travel + 0.6, 0.6);
-    // C: the camera flies on down the street as the window opens and fills, and on while the windows go out
-    camC.position.set(0, 3, 8 - 26 * eased - 22 * o.off);
-    camC.rotation.set(-0.04 + pan.y * 0.05, -pan.x * 0.1, 0, "YXZ");
+    // C: the camera stands back as the window opens and comes up to the parapet as it fills, then on a little
+    camC.position.set(Math.sin(o.time * 0.05) * 0.25, 0, 1.6 + 3.2 * (1 - eased) - 0.9 * o.off);
+    camC.rotation.set(-0.05 + pan.y * 0.05, -pan.x * 0.1, 0, "YXZ");
     camC.updateMatrixWorld(true);
-    city.power(camC.position.z, o.off);
+    // The trail: the pointer's own spot stays warm, the points it leaves behind cool over about three seconds
+    for (let i = 1; i < TRAIL; i++) trail[i].z = Math.max(0, trail[i].z - o.dt / 3);
+    if (o.cur && g > 0.5) {
+      const last = trail[(trailHead + TRAIL - 3) % (TRAIL - 1) + 1];
+      if (Math.hypot(o.cur[0] - last.x, o.cur[1] - last.y) > 0.05) {
+        trail[trailHead].set(o.cur[0], o.cur[1], 1);
+        trailHead = (trailHead % (TRAIL - 1)) + 1;
+      }
+      trail[0].set(o.cur[0], o.cur[1], 1);
+    } else trail[0].z = 0;
+    uVP.value.multiplyMatrices(camC.projectionMatrix, camC.matrixWorldInverse);
+    uAspect.value = comp.aspect.value;
   }
 
   // box: the part of the screen the closing tile shows in. Each shot is drawn only where it will be seen in it: A above
