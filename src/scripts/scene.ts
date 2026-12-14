@@ -374,6 +374,9 @@ export async function start() {
   // Adaptive resolution. The scene is bound by how many pixels it fills, so the pixel ratio it is drawn at follows what
   // the device can do (governor.ts).
   let governor = makeGovernor(1), drawnAt = 1;
+  // As a tile in the drum the hero moves its points on one frame and is drawn on the next, so it costs half; open, both
+  const enum Turn { Fresh, Both, Move, Draw }
+  let heroTurn: Turn = Turn.Fresh;
   function setPixels(r: number) {
     const bw = Math.round(vw * r), bh = Math.round(vh * r);
     drawnAt = r;
@@ -382,6 +385,7 @@ export async function start() {
       renderer.setSize(vw, vh, false);
       for (const t of [drawn, rooms[0], rooms[1]]) t.setSize(bw, bh);
       res.set(bw, bh);
+      heroTurn = Turn.Fresh; // its picture went with the old size
     }
     ending.size(vw, vh, r, phone, [rooms[2]]);
   }
@@ -423,6 +427,11 @@ export async function start() {
     for (const [s, c] of views) {
       await turn();
       linking.push((async () => void (await whole(s, () => renderer.compileAsync(s, c))))().then(tell, tell));
+    }
+    // While they link, the points' loop is run through its cases, a few a turn
+    for (let n = 0; n < 60 && !still; n += 3) {
+      await turn();
+      heroScene.practise(n, n + 3);
     }
     await Promise.all(linking);
     for (const [s, c, rt] of views) {
@@ -966,7 +975,9 @@ export async function start() {
     // The hero's points move only while its tile is on screen
     const full = route === null && !still && open0 > 0.999;
     if (full !== guarded) wrapper[(guarded = full) ? "addEventListener" : "removeEventListener"]("touchmove", keepSideways as EventListener, { passive: false });
-    if (hero.seen) heroScene.update((heroTime += dt), v, hx, hy, pointer.on && route === null && open0 > 0.999, still);
+    heroTurn = !hero.seen ? Turn.Fresh : heroTurn === Turn.Fresh || open0 > 0 || jump ? Turn.Both : heroTurn === Turn.Move ? Turn.Draw : Turn.Move;
+    if (hero.seen) heroTime += dt;
+    if (hero.seen && heroTurn !== Turn.Draw) heroScene.update(heroTime, v, hx, hy, pointer.on && route === null && open0 > 0.999, still);
 
     // Rooms behind the open portals: layout of the video. The pointer does nothing to it.
     let projEntry = 0;
@@ -1225,7 +1236,7 @@ export async function start() {
   function draw() {
     // The hero's scene, while its tile is anywhere on screen. Its smaller copies are only for the tile in the drum.
     rooms[0].texture.mipmapsAutoUpdate = tiles[0].open < 0.999;
-    if (tiles[0].seen && heroWords) heroScene.render(renderer, rooms[0], heroWords);
+    if (tiles[0].seen && heroWords && heroTurn !== Turn.Move) heroScene.render(renderer, rooms[0], heroWords);
     // Each open portal's room, drawn into its own target, only where the portal shows. The hero carries its scene instead.
     for (const t of tiles) {
       if (!t.portal.visible || !t.seen || t.kind === "hero") continue;

@@ -402,9 +402,91 @@ export function makeHero() {
   let pxL = 0, pyL = 0, gust = 0, rising = false;
   const eye = { x: 0, y: 0 };
 
+  /* Every point, every frame. Once the browser has compiled it, it takes a seventh of the time; a case it has not met yet
+     sends it back to the slow version for a second, so `practise` meets them all while the page loads */
+  let clock = 0, typing = 0; // the scene's clock, and how far the text has been typed
+  const loop = (x: number) => x - Math.floor(x); // x % 1, for x over 0
+  const cs = new Float64Array(4), sn = new Float64Array(4); // each disk's turn
+  const typed = (g: number) => Math.min(1, Math.max(0, typing - g * 0.06));
+  // A point's part in its shape's work: how it glows, and how much of it shows
+  const glowOf = (tag: number, pt: number, pg: number) => {
+    let away = 0, k = 0;
+    if (tag === Do.Pulse) (away = pt - loop(clock * 0.45 + pg * 0.37)), (k = 500);
+    else if (tag === Do.Travel) (away = pt - loop(clock * 0.42 + pg * 0.5)), (k = 260);
+    else if (tag === Do.Type) {
+      const p = typed(pg);
+      if (p >= 1) return 0;
+      (away = pt - p), (k = 3000);
+    } else if (tag === Do.Fill && shown < 1) (away = pt - shown), (k = 4000);
+    else return 0;
+    const x = away * away * k;
+    return x > 16 ? 0 : Math.exp(-x);
+  };
+  const showOf = (tag: number, pt: number, pg: number) => (tag === Do.Type ? (pt <= typed(pg) ? 1 : 0.15) : tag === Do.Fill ? (pt <= shown ? 1 : 0.07) : 1);
+  // `was`: the shape being left, if any; t: seconds since it was; push, R: how hard and how widely the pointer pushes
+  const move = (sh: Shape, was: Shape | null, t: number, dt: number, push: number, R: number, lit: number) => {
+    const to = sh.p, R2 = R * R, K = 26, C = 5.2; // a spring, damped a little under critical: a wobble
+    const ox = o.x, oy = o.y, oz = o.z, dx = d.x, dy = d.y, dz = d.z;
+    for (let i = 0; i < N; i++) {
+      const j = i * 3, tag = sh.tag[i], pt = sh.t[i], pg = sh.g[i];
+      const e = Math.min(1, Math.max(0, (t - lag[i]) / FLOW)), s = e * e * (3 - 2 * e);
+      let hx = to[j], hz = to[j + 2];
+      if (tag === Do.Turn) {
+        const c = cs[pg], n = sn[pg], x = hx;
+        hx = x * c - hz * n;
+        hz = x * n + hz * c;
+      }
+      let gl = glowOf(tag, pt, pg) * s, sv = 1 + (showOf(tag, pt, pg) - 1) * s;
+      if (s < 1 && was) { // the last shape goes on working until the point has left it
+        const a = was.tag[i], b = was.t[i], c = was.g[i];
+        gl += glowOf(a, b, c) * (1 - s);
+        sv += (showOf(a, b, c) - 1) * (1 - s);
+      }
+      glow[i] = gl;
+      seen[i] = sv * lit;
+      const tx = from[j] + (hx - from[j]) * s, ty = from[j + 1] + (to[j + 1] - from[j + 1]) * s, tz = from[j + 2] + (hz - from[j + 2]) * s;
+      target[j] = tx;
+      target[j + 1] = ty;
+      target[j + 2] = tz;
+      const x = pos[j], y = pos[j + 1], z = pos[j + 2];
+      let vx = vel[j], vy = vel[j + 1], vz = vel[j + 2];
+      let ax = K * (tx - x) - C * vx, ay = K * (ty - y) - C * vy, az = K * (tz - z) - C * vz;
+      if (push > 0) {
+        const qx = x - ox, qy = y - oy, qz = z - oz, along = qx * dx + qy * dy + qz * dz;
+        const rx = qx - dx * along, ry = qy - dy * along, rz = qz - dz * along, r2 = rx * rx + ry * ry + rz * rz;
+        if (r2 < R2) {
+          const r = Math.sqrt(r2) + 1e-4, f = (push * (1 - r / R) * (1 - r / R) * 60) / r;
+          ax += rx * f;
+          ay += ry * f;
+          az += rz * f;
+        }
+      }
+      vel[j] = vx += ax * dt;
+      vel[j + 1] = vy += ay * dt;
+      vel[j + 2] = vz += az * dt;
+      pos[j] = x + vx * dt;
+      pos[j + 1] = y + vy * dt;
+      pos[j + 2] = z + vz * dt;
+    }
+  };
+
+  // Every shape, arriving from the one before, with the pointer on it and off; so little time passes that
+  // no point moves
+  const practise = (from: number, to: number) => {
+    const was = [target.slice(), glow.slice(), seen.slice()], bar = shown;
+    for (let n = from; n < to; n++) {
+      const k = n % shapes.length;
+      shown = n % 2 ? 1 : 0.5;
+      typing = n % 3 ? 0.6 : 1.69;
+      clock = n + 0.37;
+      move(shapes[k], n % 4 ? shapes[(k || shapes.length) - 1] : null, n % 5 ? 0.3 + (n % 7) * 0.23 : 2.4, 1e-7, n % 2 ? 1.5 : 0, 0.61, 0.9);
+    }
+    (target.set(was[0]), glow.set(was[1]), seen.set(was[2]), (shown = bar));
+  };
+
   // time in seconds; v how far the page has scrolled (viewports), which the camera goes forward and rolls with; px, py the pointer from -1 to 1 and on whether there is one; still holds everything at rest
   const update = (time: number, v: number, px: number, py: number, on: boolean, still: boolean) => {
-    const dt = started ? Math.min(0.05, Math.max(0, time - last)) : 0;
+    const dt = started ? Math.min(0.1, Math.max(0, time - last)) : 0; // in the drum it moves every other frame
     last = time;
     if (!started) (started = true), (since = time);
     if (rising) (rising = false), (since = doneAt = time);
@@ -454,8 +536,9 @@ export function makeHero() {
     }
     // This shape at work: each disk's turn, the typing's progress per line (it retypes every 4 s), the pulses' places
     const turn = [0, 1, 2, 3].map((k) => time * (0.14 + 0.06 * k) * (k % 2 ? -1 : 1));
-    const cs = turn.map(Math.cos), sn = turn.map(Math.sin);
-    const typed = (g: number) => Math.min(1, Math.max(0, ((time % 4) / 4) * 1.7 - g * 0.06));
+    turn.forEach((a, k) => ((cs[k] = Math.cos(a)), (sn[k] = Math.sin(a))));
+    clock = time;
+    typing = ((time % 4) / 4) * 1.7;
     // The pointer's push, stronger the faster it sweeps
     const speed = dt > 0 ? Math.hypot(px - pxL, py - pyL) / dt : 0;
     pxL = px;
@@ -471,59 +554,7 @@ export function makeHero() {
       d.copy(ray.ray.direction).transformDirection(inv);
       push = 1.12 + gust * 3.5; // 30% under the first pass, which pushed too hard
     }
-    // A point's part in its shape's work: how it glows, and how much of it shows
-    let gls = 0, svs = 1;
-    const work = (of: (typeof shapes)[number], i: number) => {
-      const tag = of.tag[i], pt = of.t[i], pg = of.g[i];
-      gls = 0;
-      svs = 1;
-      if (tag === Do.Pulse) gls = Math.exp(-((pt - ((time * 0.45 + pg * 0.37) % 1)) ** 2) * 500);
-      else if (tag === Do.Type) {
-        const p = typed(pg);
-        svs = pt <= p ? 1 : 0.15;
-        gls = p < 1 ? Math.exp(-((pt - p) ** 2) * 3000) : 0;
-      } else if (tag === Do.Fill) {
-        svs = pt <= shown ? 1 : 0.07;
-        gls = shown < 1 ? Math.exp(-((pt - shown) ** 2) * 4000) : 0;
-      } else if (tag === Do.Travel) gls = Math.exp(-((pt - ((time * 0.42 + pg * 0.5) % 1)) ** 2) * 260);
-    };
-    const R = 0.55 + gust * 0.12, R2 = R * R, K = 26, C = 5.2; // a spring, damped a little under critical: a wobble
-    for (let i = 0; i < N; i++) {
-      const j = i * 3;
-      const e = cur === LOAD ? 1 : Math.min(1, Math.max(0, (t - lag[i]) / FLOW)), s = e * e * (3 - 2 * e);
-      let hx = to[j], hz = to[j + 2];
-      if (sh.tag[i] === Do.Turn) {
-        const c = cs[sh.g[i]], n = sn[sh.g[i]];
-        hx = to[j] * c - to[j + 2] * n;
-        hz = to[j] * n + to[j + 2] * c;
-      }
-      work(sh, i);
-      let gl = gls * s, sv = 1 + (svs - 1) * s;
-      if (s < 1 && old !== cur) (work(shapes[old], i), (gl += gls * (1 - s)), (sv += (svs - 1) * (1 - s))); // the last shape goes on working until the point has left it
-      glow[i] = gl;
-      seen[i] = sv * lit;
-      const tx = from[j] + (hx - from[j]) * s, ty = from[j + 1] + (to[j + 1] - from[j + 1]) * s, tz = from[j + 2] + (hz - from[j + 2]) * s;
-      target[j] = tx;
-      target[j + 1] = ty;
-      target[j + 2] = tz;
-      let ax = K * (tx - pos[j]) - C * vel[j], ay = K * (ty - pos[j + 1]) - C * vel[j + 1], az = K * (tz - pos[j + 2]) - C * vel[j + 2];
-      if (push) {
-        const qx = pos[j] - o.x, qy = pos[j + 1] - o.y, qz = pos[j + 2] - o.z, along = qx * d.x + qy * d.y + qz * d.z;
-        const rx = qx - d.x * along, ry = qy - d.y * along, rz = qz - d.z * along, r2 = rx * rx + ry * ry + rz * rz;
-        if (r2 < R2) {
-          const r = Math.sqrt(r2) + 1e-4, f = (push * (1 - r / R) * (1 - r / R) * 60) / r;
-          ax += rx * f;
-          ay += ry * f;
-          az += rz * f;
-        }
-      }
-      vel[j] += ax * dt;
-      vel[j + 1] += ay * dt;
-      vel[j + 2] += az * dt;
-      pos[j] += vel[j] * dt;
-      pos[j + 1] += vel[j + 1] * dt;
-      pos[j + 2] += vel[j + 2] * dt;
-    }
+    move(sh, old !== cur ? shapes[old] : null, cur === LOAD ? Infinity : t, dt, push, 0.55 + gust * 0.12, lit);
     geo.attributes.position.needsUpdate = geo.attributes.glow.needsUpdate = geo.attributes.seen.needsUpdate = true;
   };
   const foot = new THREE.Vector3(), FOOT = shapes[0].p.reduce((a, y, i) => (i % 3 === 1 ? Math.min(a, y) : a), 0);
@@ -601,5 +632,5 @@ export function makeHero() {
     const b = onScreen(w, h);
     return !!b && x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
   };
-  return { scene, camera, room, reach, resize, update, render, focus, load, skip, rise, hit, onScreen, current: () => cur };
+  return { scene, camera, room, reach, resize, update, render, focus, load, skip, rise, practise, hit, onScreen, current: () => cur };
 }
