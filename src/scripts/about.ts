@@ -226,7 +226,7 @@ export function makeAbout(canvas: HTMLCanvasElement) {
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   const ratio = Math.min(devicePixelRatio || 1, 1.5);
   renderer.setPixelRatio(ratio);
-  let vw = 0, vh = 0, phone = false, lean = 0, tilt = 0;
+  let vw = 0, vh = 0, seen = 0 /* the height left between a phone's bars */, phone = false, lean = 0, tilt = 0;
   let came = scrollY > innerHeight / 2 ? 9 : 0; // seconds since the film began; arriving further down it is already under way
   const reel = weight(14), leanW = weight(4), tiltW = weight(4); // where the film is, following the scroll (px); the view, following the pointer
 
@@ -261,6 +261,16 @@ export function makeAbout(canvas: HTMLCanvasElement) {
     },
   };
 
+  // A phone has no room for the portrait beside the whole bio: its second half gets a panel of its own, under the same portrait
+  if (innerWidth < 768) {
+    const first = $(".beat"), rest = first.cloneNode(true) as HTMLElement, [, half] = first.querySelectorAll(".bio p");
+    half.remove();
+    rest.querySelector("h1")!.remove();
+    rest.querySelector(".bio p")!.remove();
+    first.after(rest);
+    first.closest<HTMLElement>(".shot")!.style.setProperty("--n", "2");
+  }
+
   /* The page: its rooms in order, and every panel with the figure beside it */
   const shots = [...document.querySelectorAll<HTMLElement>(".shot")].map((el) => ({ el, room: rooms[el.dataset.room!], panels: [...el.querySelectorAll<HTMLElement>(".beat")], first: 0 }));
   const roof = shots[shots.length - 1];
@@ -288,8 +298,8 @@ export function makeAbout(canvas: HTMLCanvasElement) {
     globe: { a: buf(globe()), pose: (t, px) => [0.06 * Math.sin(t * 0.3) + px * 0.12, 0.3] },
   };
   // One before the first panel and one after the last: the points loose over the whole screen
-  const loose = { a: buf(dust()), pose: (() => [0, 0]) as Pose, side: 0, gain: 0.5, wide: 1, long: false };
-  const acts = [loose, ...shots.flatMap((s) => s.panels).map((el) => ({ wide: 2.5, gain: 1, ...figures[el.dataset.fig!], side: el.classList.contains("left") ? -1 : 1, long: !!el.querySelector(".bio") })), loose];
+  const loose = { a: buf(dust()), pose: (() => [0, 0]) as Pose, side: 0, gain: 0.5, wide: 1 };
+  const acts = [loose, ...shots.flatMap((s) => s.panels).map((el) => ({ wide: 2.5, gain: 1, ...figures[el.dataset.fig!], side: el.classList.contains("left") ? -1 : 1 })), loose];
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", loose.a); // three wants one; the shader reads a and b
@@ -354,8 +364,11 @@ export function makeAbout(canvas: HTMLCanvasElement) {
   const lenis = still ? null : new Lenis({ lerp: 0.1, autoRaf: false, anchors: true });
 
   const size = () => {
-    vw = document.documentElement.clientWidth;
-    vh = innerHeight;
+    const w = canvas.clientWidth, h = canvas.clientHeight, s = shots[0].el.offsetHeight / shots[0].panels.length;
+    if (w === vw && h === vh && s === step) return; // a phone's bars come and go (the canvas is lvh): nothing to make again
+    vw = w;
+    vh = h;
+    seen = $(".frame").clientHeight;
     phone = vw < 768;
     renderer.setSize(vw, vh, false);
     for (const rt of targets) rt.setSize(Math.round(vw * ratio), Math.round(vh * ratio));
@@ -368,7 +381,7 @@ export function makeAbout(canvas: HTMLCanvasElement) {
     film.aspect.value = vw / vh;
     film.px.value = 1 / vh;
     film.phone.value = phone ? 1 : 0;
-    step = shots[0].el.offsetHeight / shots[0].panels.length;
+    step = s;
     if (still) draw(0);
   };
 
@@ -380,11 +393,11 @@ export function makeAbout(canvas: HTMLCanvasElement) {
     return { i, c: last && s !== roof ? Math.min(1, Math.max(0, (f - 0.12) / 0.76)) : 0, pos: still ? k + ease((f - 0.06) / 0.88) : even };
   }
   const stand = (k: number, o: THREE.Vector4, r: THREE.Vector2, time: number) => {
-    const { side, pose, wide, long } = acts[k], gain = acts[k].gain * (phone && long ? 0.14 : 1); // a phone has no room beside the bio: the portrait goes faint behind it
+    const { side, pose, wide, gain, a } = acts[k], held = acts[k + Math.sign(v - k)]?.a === a; // the same figure over two panels stays where it is
     if (!side) o.set(vw / 2, vh / 2, Math.max(vw, vh) / 3, gain);
-    else if (phone) o.set(vw / 2, vh * (k === total ? 0.29 : 0.31), Math.min((vw * 0.94) / wide, vh * 0.21), gain);
+    else if (phone) o.set(vw / 2, seen * (k === total ? 0.29 : 0.31), Math.min((vw * 0.94) / wide, seen * 0.21), gain);
     else o.set(vw * (0.5 + side * 0.23), vh * 0.5, Math.min((vw * 0.43) / wide, vh * 0.37), gain);
-    if (side && !still) o.y += (k - v) * vh * 0.4; // it rides up with its words, a little behind them
+    if (side && !still && !held) o.y += (k - v) * vh * 0.4; // it rides up with its words, a little behind them
     r.set(...pose(time, lean));
   };
 
@@ -420,7 +433,7 @@ export function makeAbout(canvas: HTMLCanvasElement) {
     /* The points */
     v = Math.max(0, now.pos + 1 - coming); // acts start one earlier, loose
     const i = Math.min(acts.length - 2, Math.floor(v));
-    u.t.value = still ? v - i : Math.min(1, Math.max(0, (v - i - 0.14) / 0.72)); // whole while its words can be read
+    u.t.value = acts[i].a === acts[i + 1].a ? 0 : still ? v - i : Math.min(1, Math.max(0, (v - i - 0.14) / 0.72)); // whole while its words can be read
     geo.setAttribute("a", acts[i].a);
     geo.setAttribute("b", acts[i + 1].a);
     const p = u.ptr.value, kp = 1 - Math.exp(-dt * 12);
@@ -450,7 +463,7 @@ export function makeAbout(canvas: HTMLCanvasElement) {
         el.style.visibility = on ? "" : "hidden";
         if (!on) return;
         const ground = s === next && !wipe ? smooth(0.5, 0.95, now.c) : 1; // through a window the words wait for their own room behind them
-        el.style.opacity = String(ground * (1 - (still ? smooth(0.1, 0.45, far) : (phone && way < 0 && !el.querySelector(".bio") ? smooth(0.12, 0.42, far) : smooth(0.35, 0.8, far))))); // reduced motion: one is gone before the next comes
+        el.style.opacity = String(ground * (1 - (still ? smooth(0.1, 0.45, far) : (phone && way < 0 ? smooth(0.12, 0.42, far) : smooth(0.35, 0.8, far))))); // reduced motion: one is gone before the next comes
         el.style.transform = still || !far ? "" : `translate3d(0,${(d * 0.95 * vh).toFixed(1)}px,${(-far * far * 260).toFixed(1)}px) rotateY(${(lean * 40).toFixed(2)}deg) rotateZ(${(-lean * 13).toFixed(2)}deg)`;
       });
     });

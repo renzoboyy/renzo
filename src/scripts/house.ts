@@ -191,8 +191,11 @@ export function makeHouse(canvas: HTMLCanvasElement) {
 
   scene.add(lampDots, stalls);
 
+  let w = 0, h = 0;
   const size = () => {
-    const vw = innerWidth, vh = innerHeight;
+    const vw = canvas.clientWidth, vh = canvas.clientHeight; // lvh: a phone's bars come and go without a change
+    if (vw === w && vh === h) return;
+    (w = vw), (h = vh);
     renderer.setSize(vw, vh, false);
     renderer.getDrawingBufferSize(u.view.value);
     camera.aspect = vw / vh;
@@ -239,7 +242,7 @@ export function makeHouse(canvas: HTMLCanvasElement) {
   size();
   addEventListener("resize", size);
   if (!still) {
-    const move = (e: PointerEvent) => Object.assign(mouse, { x: (e.clientX / innerWidth) * 2 - 1, y: 1 - (e.clientY / innerHeight) * 2, on: 1 });
+    const move = (e: PointerEvent) => Object.assign(mouse, { x: (e.clientX / w) * 2 - 1, y: 1 - (e.clientY / h) * 2, on: 1 });
     const off = () => ((mouse.on = 0), (was.x = 9));
     addEventListener("pointermove", move);
     addEventListener("pointerdown", (e) => {

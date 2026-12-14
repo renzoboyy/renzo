@@ -116,7 +116,7 @@ const when = (s: (typeof schools)[number]) => [s.period, s.detail, ...(s.honors 
 </script>
 
 <style>
-  .rooms { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+  .rooms { position: fixed; inset: 0; width: 100%; height: 100lvh; z-index: -1; pointer-events: none; }
   :global(html:not(.figs)) .rooms { display: none; }
   .place { position: fixed; z-index: -1; left: 0; top: 0; color: #fff; opacity: 0; pointer-events: none; }
   .place i { position: absolute; top: 32px; left: 0; translate: -50%; font-style: normal; padding: 1px 5px; background: rgb(0 0 0 / .8); }
@@ -158,6 +158,7 @@ const when = (s: (typeof schools)[number]) => [s.period, s.detail, ...(s.honors 
 
   @media (max-width: 767.98px) {
     :global(.figs) .beat { inset: 0 var(--edge); justify-content: flex-end; padding-bottom: 9svh; }
+    :global(.figs) [data-room="well"] .frame { mask-image: linear-gradient(transparent 47svh, #000 54svh); } /* the bio goes out under the portrait, never over it */
     h1 { margin-bottom: 14px; }
     .school { margin-top: 18px; }
     .school h3 { margin: 6px 0; font-size: 22px; }

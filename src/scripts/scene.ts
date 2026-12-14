@@ -310,7 +310,6 @@ export async function start() {
   let workBox = { x: 0, y: 0, w: 0, h: 0, vw: 0, vh: 0 };
   const panels = [...document.querySelectorAll<HTMLElement>(".panel")];
   const stages = [...document.querySelectorAll<HTMLElement>(".stage")];
-  const rootEl = document.querySelector<HTMLElement>(".page-content")!;
   const intro = document.querySelector<HTMLElement>(".intro")!;
   const caps = labels.map(({ b }) => b.querySelector<HTMLElement>(".cap"));
   // The name is the top; About and Contact are pages of their own
@@ -324,6 +323,8 @@ export async function start() {
   let vw = 0, vh = 0, phone = false, pitch = 1.7, em = 100, ratio = 1;
   const heroFit = new THREE.Vector2(1, 1);
   let unsnap: (() => void)[] = [];
+  // None on a phone: it would pull against the flick's own run-out (Fojcik's has none there either)
+  const settle = () => (phone ? snap?.stop() : snap?.start());
   // The hero's picture: bare (wall, name) while the page's own words are over it, full once it moves
   let cards: { bare: THREE.CanvasTexture; full: THREE.CanvasTexture } | null = null, heroWords: THREE.Texture | null = null;
 
@@ -456,7 +457,7 @@ export async function start() {
 
   function measure() {
     vw = root.clientWidth;
-    vh = innerHeight;
+    vh = wrapper.clientHeight; // the scroll is counted in these, whatever a phone's bars are doing
     phone = vw < 768;
     ratio = Math.min(devicePixelRatio || 1, phone ? 1.75 : 1.6);
     // A phone starts lower and climbs if it can
@@ -474,10 +475,10 @@ export async function start() {
     pitch = phone ? 2 : 1.7;
     placeTiles(tiles, pitch, tileScale(vw / vh), phone);
 
-    // Snap points, in pixels. The same stops serve wheel, trackpad and touch.
+    // Snap points, in pixels. The same stops serve wheel and trackpad.
     unsnap.forEach((u) => u());
     unsnap = snap ? snapViewports(lay).map((v) => snap.add(v * vh)) : [];
-    if (route === null) snap?.start();
+    if (route === null) settle();
 
     // The hero tile carries the hero: how big the tile is on screen when it fills it, so the card lines up with the page
     const hero = tiles[0];
@@ -561,7 +562,7 @@ export async function start() {
       restoreBy = time + 3;
       opener = null;
       lenis?.unlock();
-      snap?.start();
+      settle();
     }
     if (push) history.pushState(k === null ? null : { drum: true }, "", url(k));
     document.title = k === null ? baseTitle : `${projects[k].name}, ${baseTitle}`;
@@ -681,7 +682,7 @@ export async function start() {
     } else if (me.on) await me.walk!.leave();
     const was = me.walk?.size();
     me.walk?.stop();
-    if (me.on && was && (was.ratio !== drawnAt || root.clientWidth !== vw || innerHeight !== vh)) {
+    if (me.on && was && (was.ratio !== drawnAt || root.clientWidth !== vw || wrapper.clientHeight !== vh)) {
       res.set(0, 0); // the walk changed the canvas's size, or the window did
       measure();
     }
@@ -1104,7 +1105,7 @@ export async function start() {
     lastOn = post > 0.001;
     // The dark fall behind the header, and the shade behind the words: as the closing tile takes the last
     // sliver of the screen (the hall stays white until then), with About's first lines coming in
-    rootEl.style.setProperty("--post", smooth(0.975, 0.993, openL).toFixed(3));
+    root.style.setProperty("--post", smooth(0.975, 0.993, openL).toFixed(3));
     projOn = route !== null && (entryK >= 0.75 || (projOn && entryK > 0.7));
     body.classList.toggle("is--entered", route !== null && entryK >= 0.82); // Fojcik's: the images take clicks from here
     const state = projOn ? "project" : lastOn ? "last" : introOn ? "intro" : "carousel";
@@ -1414,7 +1415,7 @@ export async function start() {
     clearTimeout(resizing);
     resizing = window.setTimeout(() => {
       if (walking?.on) return; // taken up when the film is back
-      if (root.clientWidth === vw && Math.abs(innerHeight - vh) < (phone ? 140 : 1)) return;
+      if (root.clientWidth === vw && wrapper.clientHeight === vh) return;
       measure();
       step(0, true);
     }, 120);

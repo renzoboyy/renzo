@@ -17,10 +17,20 @@ const when = (s: (typeof schools)[number]) => [s.period, s.detail, ...(s.honors 
 
 <Base title="Jed Lawrence Engbino, Information Systems student" style={`--scroll-viewports: ${lay.V}`} bodyClass="is--intro is--dark">
 
+  {/* The picture and the header are outside the scroller: a phone moves what is in it before any script can hold it still */}
+  <div class="picture"><canvas class="scene" aria-hidden="true"></canvas></div>
+  <nav class="bar" aria-label="Primary">
+    <span class="progress" aria-hidden="true"></span>
+    <a href="#top" class="me" data-go="0">Jed Lawrence Engbino</a>
+    <span class="to">
+      <a href="/about">About</a>
+      <a href="/contact">Contact<span class="dot" aria-hidden="true"></span></a>
+    </span>
+  </nav>
+
   <div class="page-scroll" data-page-scroll tabindex="-1">
     <div class="page-content" data-content>
       <div class="perspective-root">
-        <canvas class="scene" aria-hidden="true"></canvas>
         <ul class="labels" data-labels>
           <li><button type="button" data-tile="0"><span>Jed Lawrence Engbino</span></button></li>
           {
@@ -33,15 +43,6 @@ const when = (s: (typeof schools)[number]) => [s.period, s.detail, ...(s.honors 
           <li><button type="button" data-tile={lay.L} aria-label="About, skills and contact"></button></li>
         </ul>
       </div>
-
-      <nav class="bar" aria-label="Primary">
-        <span class="progress" aria-hidden="true"></span>
-        <a href="#top" class="me" data-go="0">Jed Lawrence Engbino</a>
-        <span class="to">
-          <a href="/about">About</a>
-          <a href="/contact">Contact<span class="dot" aria-hidden="true"></span></a>
-        </span>
-      </nav>
 
       <section class="intro" id="top" aria-label="Introduction">
         <div class="who">
@@ -217,9 +218,9 @@ const when = (s: (typeof schools)[number]) => [s.period, s.detail, ...(s.honors 
 
   <noscript>
     <style>
-      html, body { height: auto; overflow: auto; }
+      html, body { height: auto; overflow: auto; background: #fff; }
       .page-scroll, .page-content { position: static; height: auto; overflow: visible; }
-      :is(.perspective-root, .scroll-length, .work, .project, .last, .close, .bar) { display: none; }
+      :is(.picture, .perspective-root, .scroll-length, .work, .project, .last, .close, .bar) { display: none; }
       .intro { position: static; opacity: 1; visibility: visible; min-height: 0; padding: 48px 20px 8px; max-width: 40em; margin: 0 auto; }
       .intro :is(a, button) { pointer-events: auto; }
       .name { color: #0a0a0a !important; }

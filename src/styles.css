@@ -4,11 +4,9 @@
    dark. Body classes (is--intro, is--carousel, is--project, is--last, is--dark) say which layer of text is showing. */
 
 :root {
-  --bg: #f6f6f6;
   --fg: #fff;
   --dim: #b3b3b3;
   --ink: #0a0a0a;
-  --paper: #f6f6f6;
   --ink-dim: #4a4a4a;
   /* One easing for everything, in and out (the scene's motion uses the same curve) */
   --ease: cubic-bezier(0.65, 0, 0.35, 1);
@@ -17,7 +15,7 @@
   color-scheme: light;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { height: 100%; overflow: hidden; background: var(--bg); }
+html, body { height: 100%; overflow: hidden; background: #000; } /* black past the edges too, behind a phone's own bars */
 html { scrollbar-color: #555 transparent; -webkit-tap-highlight-color: transparent; }
 body { font: 400 16px/1.6 "Host Grotesk", system-ui, sans-serif; color: var(--fg); -webkit-font-smoothing: antialiased; }
 a { color: inherit; text-decoration: none; }
@@ -28,11 +26,10 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 :is(.panel, .stage, .is--dark .bar) :focus-visible { outline-color: var(--fg); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .sr-only:focus-visible { position: static; width: auto; height: auto; overflow: visible; clip-path: none; } /* the write-up link, for the keyboard */
-/* Until the scene draws its first frame the hero is plain text on the pale wall colour, so nothing waits for WebGL */
-html:not(.scene-on) body.is--intro { background: #040404; }
-
-/* The scroller is the wrapper, not the window. Its content is one sticky screen plus the scroll length. */
-.page-scroll { position: fixed; inset: 0; height: 100svh; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; outline: none; }
+/* The scroller is the wrapper, not the window. Its content is one sticky screen (what the tiles take a tap on) plus the
+   scroll length; the picture stands still behind it. */
+.picture { position: fixed; inset: 0; height: 100svh; overflow: hidden; }
+.page-scroll { position: fixed; z-index: 1; inset: 0; height: 100svh; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; outline: none; }
 .page-scroll::-webkit-scrollbar { display: none; }
 .has-route .page-scroll { overflow-y: hidden; }
 .perspective-root { position: sticky; top: 0; height: 100svh; overflow: hidden; }
@@ -57,7 +54,7 @@ html:not(.scene-on) body.is--intro { background: #040404; }
 .flat .progress { display: none; }
 .bar a { display: flex; align-items: center; gap: 8px; padding: 6px 0; pointer-events: auto; }
 .bar .to { display: flex; gap: 28px; }
-@media (max-width: 359.98px) { .bar { font-size: 11px; letter-spacing: 0.03em; } .bar .to { gap: 14px; } }
+@media (max-width: 374.98px) { .bar { font-size: 11px; letter-spacing: 0.03em; } .bar .to { gap: 14px; } }
 .bar .dot { width: 6px; height: 6px; background: currentColor; animation: blink 1.1s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 /* Contact's last three months: a dot a day, six to a column, lit by the day's count */
@@ -242,7 +239,7 @@ body:not(.is--entered) .p-shots { pointer-events: none; }
 .stage[data-stage="1"]::before { mask-image: linear-gradient(#0000, #000 24%, #000 76%, #0000), linear-gradient(#0000 var(--at), #000 calc(var(--at) + 160px)); }
 /* A dark fall along the top once the closing tile has the screen (--post, set by the scene): the header's difference
    blending has nothing to stand against on mid-grey concrete */
-.perspective-root::after { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 120px; pointer-events: none; opacity: var(--post, 0);
+.picture::after { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 120px; pointer-events: none; opacity: var(--post, 0);
   background: linear-gradient(#000000d9, #000000b8 45%, #0000); }
 /* The words fade out before they reach the header */
 .is--last .last { mask-image: linear-gradient(#0000 46px, #000 92px); }
@@ -355,10 +352,10 @@ body:not(.is--entered) .p-shots { pointer-events: none; }
 /* ── Without WebGL: a plain page with all of it ── */
 .flat, .flat body { overflow: auto; height: auto; }
 .flat .page-scroll, .flat .page-content { position: static; height: auto; overflow: visible; }
-.flat :is(.perspective-root, .scroll-length, .work, .close, .labels) { display: none; }
+.flat :is(.picture, .perspective-root, .scroll-length, .work, .close, .labels) { display: none; }
 .flat :is(.intro, .project, .last, .stage, .panel) { position: static; inset: auto; opacity: 1; visibility: visible; }
-.flat .intro { position: relative; min-height: 100svh; padding-top: 110px; background: var(--paper); isolation: isolate; }
-.flat .bar { background: var(--paper); color: var(--ink); mix-blend-mode: normal; padding-bottom: 12px; }
+.flat .intro { position: relative; min-height: 100svh; padding-top: 110px; background: #000; isolation: isolate; }
+.flat .bar { background: #000; mix-blend-mode: normal; padding-bottom: 12px; }
 .flat :is(.project, .last) { background: #000; }
 .flat .project { display: grid; gap: 56px; padding: 40px var(--edge); }
 .flat .panel { flex-wrap: wrap; gap: 24px; padding: 0; white-space: normal; }
@@ -368,7 +365,7 @@ body:not(.is--entered) .p-shots { pointer-events: none; }
 .flat .stage { transform: none !important; clip-path: none !important; }
 .flat .stage { min-height: 0; padding: 48px var(--edge); }
 .flat :is(.panel, .stage, .intro) :is(a, button) { pointer-events: auto; }
-.flat .name { color: var(--ink); }
+.flat .name { color: var(--fg); }
 .flat .stage > * { max-width: 40rem; }
 
 @media (prefers-reduced-motion: reduce) {
