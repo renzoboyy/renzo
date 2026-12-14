@@ -1,8 +1,8 @@
 ---
-// Every page past the film (About, Contact, the write-ups): the header, one column on black, and the aisle's close at the foot
+// Every page past the film (About, Credits, Contact, the write-ups): the header, one column on black, and the aisle's close at the foot
 import Base from "./Base.astro";
 import Contact from "../components/Contact.astro";
-const { about = false, contact = false, ...head } = Astro.props;
+const { about = false, contact = false, credits = false, ...head } = Astro.props;
 ---
 
 <Base {...head}>
@@ -12,6 +12,7 @@ const { about = false, contact = false, ...head } = Astro.props;
     <a href="/" class="me">Jed Lawrence Engbino</a>
     <span class="to">
       <a href="/about" aria-current={about ? "page" : undefined}>About</a>
+      <a href="/credits" aria-current={credits ? "page" : undefined}>Credits</a>
       <a href="/contact" aria-current={contact ? "page" : undefined}>Contact<span class="dot" aria-hidden="true"></span></a>
     </span>
   </nav>

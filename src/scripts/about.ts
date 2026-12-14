@@ -12,7 +12,7 @@ import { makeArchive } from "./archive";
 import { makeWorks, makeSite, makeDesks } from "./grounds";
 import { ROLL } from "./ending";
 import { FILM_V } from "./shaders";
-import { makeGovernor, makeLateness } from "./governor";
+import { makeGovernor, makeLateness, weak } from "./governor";
 
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const TAU = Math.PI * 2;
@@ -225,7 +225,7 @@ export function makeAbout(canvas: HTMLCanvasElement) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
   THREE.ColorManagement.enabled = false; // as the film's
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
-  let ratio = Math.min(devicePixelRatio || 1, 1.5);
+  let ratio = Math.min(devicePixelRatio || 1, weak ? 1.25 : 1.5);
   const governor = makeGovernor(ratio), late = makeLateness(renderer); // as sharp as the device can draw it (governor.ts)
   renderer.setPixelRatio(ratio);
   let vw = 0, vh = 0, seen = 0 /* the height left between a phone's bars */, phone = false, lean = 0, tilt = 0;
@@ -488,9 +488,10 @@ export function makeAbout(canvas: HTMLCanvasElement) {
     lenis?.raf(now);
     const ms = now - last, began = performance.now();
     last = now;
-    // Only while the page stands still and the opening is over, so the picture never changes size in a move
-    if (scrollY === restedAt && came > 4) {
-      const r = governor.frame(ms, late.take());
+    // Once the opening is over, and while the page stands still (a phone: in a scroll too, if it is too slow for it)
+    const moving = scrollY !== restedAt;
+    if ((!moving || phone) && came > 4) {
+      const r = governor.frame(ms, late.take(), moving);
       if (r !== ratio) {
         renderer.setPixelRatio((u.ratio.value = ratio = r));
         for (const rt of targets) rt.setSize(Math.round(vw * r), Math.round(vh * r));

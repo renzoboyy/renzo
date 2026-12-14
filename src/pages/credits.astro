@@ -1,0 +1,56 @@
+---
+// Credits, after Fojcik's: the title at the left, at the right who and what this site owes, a line each
+import Page from "../layouts/Page.astro";
+
+const credits = [
+  {
+    what: "Creative direction",
+    who: [{ name: "Dominik Fojcik", href: "https://www.fojcikdominik.com" }],
+    text: "His portfolio is this site's main reference: the turning drum of projects, the way each one opens in place, and the scenes that follow.",
+  },
+  {
+    what: "Materials",
+    who: [{ name: "Poly Haven", href: "https://polyhaven.com/textures" }],
+    text: "Concrete, plaster, brick, wood, metal and asphalt by Amal Kumar, Charlotte Baglioni, Dario Barresi, Dimitrios Savva, Rico Cilliers and Rob Tuytel.",
+  },
+  {
+    what: "Typeface",
+    who: [{ name: "Host Grotesk", href: "https://fonts.google.com/specimen/Host+Grotesk" }],
+    text: "By Element Type, Doğukan Karapınar and İbrahim Kaçtıoğlu.",
+  },
+  {
+    what: "Built with",
+    who: [{ name: "three.js", href: "https://threejs.org" }, { name: "Lenis", href: "https://lenis.dev" }, { name: "Astro", href: "https://astro.build" }],
+    text: "For the 3D, the smooth scrolling and the pages.",
+  },
+];
+---
+
+<Page credits title="Credits, Jed Lawrence Engbino" description="The people and work behind this site: creative direction, materials, typeface and tools.">
+  <div class="credits">
+    <h1>Credits</h1>
+    <ul class="rows">
+      {
+        credits.map(({ what, who, text }) => (
+          <li>
+            <span class="label">{what}</span>
+            <div>
+              <h2>{who.map(({ name, href }) => <a href={href} target="_blank" rel="noreferrer">{name}</a>)}</h2>
+              <p>{text}</p>
+            </div>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</Page>
+
+<style>
+  .credits { display: grid; grid-template-columns: 1fr minmax(0, 36rem); gap: 48px; align-items: start; }
+  .page .credits h1 { font-size: clamp(44px, 5vw, 72px); letter-spacing: -0.04em; }
+  h2 { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: clamp(17px, 1.5vw, 22px); font-weight: 600; letter-spacing: -0.015em; line-height: 1.3; }
+  h2 a { text-decoration: underline 1px #777; text-underline-offset: 5px; }
+  h2 a:hover { text-decoration-color: currentColor; }
+  .rows p { color: #ffffffc7; text-wrap: pretty; }
+  @media (max-width: 767.98px) { .credits { grid-template-columns: 1fr; } }
+</style>

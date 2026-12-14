@@ -22,6 +22,7 @@ The contributions grid under Contact needs a GitHub token in `.env.local` (`GITH
 | `src/pages/index.astro` | The home page |
 | `src/pages/about.astro` | The About page (its film is `src/scripts/about.ts`) |
 | `src/pages/contact.astro` | The Contact page (its theatre is `src/scripts/house.ts`) |
+| `src/pages/credits.astro` | The Credits page |
 | `src/pages/projects/[slug].astro` | Each project as a plain page |
 | `src/info/projects.ts` | Project write-ups. Each has its own link, `/#projects/<slug>` |
 | `src/info/education.ts` | Schools and coursework |

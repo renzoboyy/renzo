@@ -10,7 +10,7 @@ import { writeUp, parts, drumFrom } from "../words";
 import { roomTime, uploadOne, signal } from "./rooms";
 import { FOV, H, Q, buildHelix, holdShadow, homography, moveTile, placeTiles, syncRoom, tileScale, type Tile } from "./helix";
 import { ROLL, TRAVEL_PER_VIEWPORT, cut, makeEnding, makeHall } from "./ending";
-import { makeGovernor, makeLateness, selfCheck as governorCheck } from "./governor";
+import { makeGovernor, makeLateness, weak, selfCheck as governorCheck } from "./governor";
 import { world, type PaneUniforms } from "./portal";
 import { makeHero } from "./hero";
 import type { Story } from "./story";
@@ -402,12 +402,13 @@ export async function start() {
   }
   const late = makeLateness(renderer);
   let restedAt = -1;
-  // Only while the page stands still with no project open or closing, so the picture never changes size in a move
+  // With no project open or closing, and while the page stands still, so the picture does not change size in a move; only
+  // a phone too slow for its scroll gives up sharpness in the middle of one
   function adapt(ms: number) {
     const y = scrollTop(), moving = y !== restedAt;
     restedAt = y;
-    if (moving || route !== null || !root.classList.contains("loaded") || tiles.some((t) => t.kind === "project" && t.portal.visible)) return void governor.reset();
-    const r = governor.frame(ms, late.take());
+    if ((moving && !phone) || route !== null || !root.classList.contains("loaded") || tiles.some((t) => t.kind === "project" && t.portal.visible)) return void governor.reset();
+    const r = governor.frame(ms, late.take(), moving);
     if (r !== drawnAt) setPixels(r);
   }
 
@@ -470,9 +471,9 @@ export async function start() {
     vw = root.clientWidth;
     vh = wrapper.clientHeight; // the scroll is counted in these, whatever a phone's bars are doing
     phone = vw < 768;
-    ratio = Math.min(devicePixelRatio || 1, phone ? 1.75 : 1.6);
+    ratio = Math.min(devicePixelRatio || 1, phone ? (weak ? 1.25 : 1.75) : 1.6);
     // A phone starts lower and climbs if it can
-    const start = phone ? Math.min(ratio, 1.25) : ratio;
+    const start = phone ? Math.min(ratio, weak ? 1 : 1.25) : ratio;
     governor = makeGovernor(ratio, start);
     setPixels(start);
     camera.aspect = vw / vh;

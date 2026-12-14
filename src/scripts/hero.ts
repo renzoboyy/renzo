@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import * as S from "./shaders";
 import { makeFlood } from "./flood";
+import { weak } from "./governor";
 
 // The hero's scene, after Fojcik's (a subject made of points, in a dark wire room): one sculpture of white points that
 // takes my portrait first, then the shape of each thing I build in turn, and flows from one to the next.
@@ -13,7 +14,7 @@ import { makeFlood } from "./flood";
 // two services. Points are drawn with depth: sharp at the sculpture's middle distance, softer and dimmer before and
 // behind it, and lit from one side by a light that slowly circles. The page's words are laid over it last.
 
-export const N = 22000;
+export const N = weak ? 14000 : 22000;
 const HOLD = 2.7, FLOW = 1.4, SPREAD = 0.55; // seconds a shape holds, a point's flight, how staggered the flights are
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
@@ -359,7 +360,7 @@ export function makeHero() {
     dotU.focus.value = Math.hypot(dist, dist * 0.22);
     look.set(phone ? 0 : -0.1, phone ? -dist * 0.1 : 0.1, 0);
     const SIDE = 0.64;
-    lift = phone ? 0 : 0.2;
+    lift = phone ? -0.4 : 0.2; // on a phone, the head clear of the header
     side = phone ? 0 : (SIDE - 0.5) * 2 * dist * half * camera.aspect;
     rest.compose(new THREE.Vector3(side, lift, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, YAW, 0)), new THREE.Vector3(GROW, GROW, GROW));
     unrest.copy(rest).invert();
