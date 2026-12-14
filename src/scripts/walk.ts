@@ -295,7 +295,6 @@ export function makeWalk(root: HTMLElement, slug: string, lost: () => void, film
         leaving = { t: 0, z: cam, ajar, done: () => (cancelAnimationFrame(raf), done()) };
       }),
     stop,
-    end: () => goTo(passages.length - 1),
     size: () => ({ vw, vh, ratio }),
     // For checking single frames by hand
     dev: DEV ? { draw, hold: () => cancelAnimationFrame(raf), jump: (x: number) => (goTo(x), (clock = 9), (v = x), draw(1 / 60)), at: () => ({ cam, ajar, v, clock, leaving: leaving?.t }), pixels, renderer } : null,

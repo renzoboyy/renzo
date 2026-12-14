@@ -36,5 +36,26 @@ const at = (path: string) => new URL(path, Astro.site).href;
   </head>
   <body class={bodyClass}>
     <slot />
+    <script>
+      // About, Contact and, from them, the hero build themselves out of the dark, so the way to them is a fade to black
+      const root = document.documentElement;
+      addEventListener("click", (e) => {
+        const a = (e.target as Element).closest?.<HTMLAnchorElement>('a[href="/about"], a[href="/contact"], .me[href="/"]');
+        if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (a.pathname === location.pathname.replace(/\/$/, "") || root.classList.contains("to-black")) return;
+        root.classList.add("to-black");
+        setTimeout(() => location.assign(a.href), 650);
+      }, true);
+      // The next page starts from this black, not with the wipe between pages
+      addEventListener("pageswap", (e) => {
+        const wipe = (e as PageSwapEvent).viewTransition;
+        if (!wipe || !root.classList.contains("to-black")) return;
+        wipe.ready.catch(() => {}); // skipping it is no error
+        wipe.skipTransition();
+      });
+      addEventListener("pageshow", () => root.classList.remove("to-black")); // and back again
+    </script>
   </body>
 </html>

@@ -17,7 +17,7 @@ import type { Story } from "./story";
 import type { Walk } from "./walk";
 
 // One black-and-white film, shot in one concrete building, from daylight above to underground below. The hero is the
-// first tile of a helix of tiles hanging in a pale concrete room lit by sunlight through unseen windows: a concrete wall in shadow, my name caught in one slit of sun.
+// first tile of a helix of tiles hanging in a pale concrete room lit by sunlight through unseen windows: a dark flooded hall with my work hanging over its water as points (hero.ts, flood.ts).
 // The pointer stirs the air over it like heat shimmer. Scrolling turns the helix and the hero slides back into it with
 // its words; the projects come round after it, their names in ink under each tile. The last tile opens onto a dark
 // shaft as the hall's daylight drains away, and the ending (ending.ts) goes on down: the shaft (About), then a tower
@@ -313,9 +313,9 @@ export async function start() {
   const rootEl = document.querySelector<HTMLElement>(".page-content")!;
   const intro = document.querySelector<HTMLElement>(".intro")!;
   const caps = labels.map(({ b }) => b.querySelector<HTMLElement>(".cap"));
-  // The name (the top) and Contact; About is a page of its own
-  const barLinks = [...document.querySelectorAll<HTMLAnchorElement>(".bar .me, .bar [data-stage-go='2']")];
-  // Contact comes in as Fojcik's does: each line and link fades up in turn, 70 ms apart, once the city fills the screen
+  // The name is the top; About and Contact are pages of their own
+  const barMe = document.querySelector<HTMLAnchorElement>(".bar .me")!;
+  // Contact comes in as Fojcik's does: each line and link fades up in turn, 70 ms apart, once the fan fills the screen
   const reveal = stages[2];
   [...reveal.querySelectorAll<HTMLElement>(":scope > :not(.ways), .ways li")].forEach((el, k) => {
     el.classList.add("rv");
@@ -409,7 +409,7 @@ export async function start() {
   // the first time stalls a frame. One job per `turn`; a job that fails is passed over.
   async function warm(turn: () => Promise<unknown>, progress: (p: number) => void) {
     const views: [THREE.Object3D, THREE.Camera, THREE.WebGLRenderTarget | null][] = [
-      [screen, camera, null], [heroScene.scene, heroScene.camera, rooms[0]],
+      [screen, camera, null], [heroScene.room.scene, heroScene.room.camera, rooms[0]], [heroScene.scene, heroScene.camera, rooms[0]],
       ...ending.scenes.map(([s, c, rt]): [THREE.Object3D, THREE.Camera, THREE.WebGLRenderTarget] => [s, c, rt ?? rooms[2]]),
       ...tiles.filter((t) => t.kind === "project").map((t): [THREE.Object3D, THREE.Camera, THREE.WebGLRenderTarget] => [t.room.scene, camera, rooms[1]]),
       [scene, camera, drawn],
@@ -922,16 +922,16 @@ export async function start() {
     flight.to = still ? 7 : Math.max(0, fromOpen) * TRAVEL_PER_VIEWPORT;
     flight.at += (flight.to - flight.at) * (jump || still ? 1 : 1 - Math.exp(-5.66 * dt));
     if (!still) flight.drift += dt * 0.5;
-    // The city's windows go out over the last of the scroll, once the window has filled the screen
+    // The day goes over the last of the scroll, once the window has filled the screen
     const powerOff = clamp((v - lay.S0 - OPEN[1]) / (CORRIDOR - OPEN[1]));
     ending.update({
       time: still ? 0 : time, dt, travel: flight.at + flight.drift, wipe,
       roll: still ? 0.04 : 0.13 * clamp(fromOpen / (OV + SWITCH - 0.45)),
-      // Past Skills the riser rolls about 50 degrees as the camera falls, and a window in it opens onto the night city
+      // Past Skills the riser rolls about 50 degrees as the camera falls, and a window in it opens onto the fan
       turn: still ? 0 : ROLL * turnAt(lay, v), portal: still ? 0 : portal, off: still ? 1 : powerOff,
       nx: lookX, ny: lookY, cur: pointer.on && !still ? [lookX, -lookY] : null, instant: jump || still,
     });
-    // The one light left on: beside the resume, once the city is all but dark
+    // The one light left on: beside the resume, once it is evening
     const last = clamp((powerOff - 0.85) / 0.15).toFixed(2);
     if (last !== shownLast) contactStage.style.setProperty("--last", (shownLast = last));
     const open = route === null ? null : tiles[route + 1];
@@ -945,6 +945,9 @@ export async function start() {
     // The hero's picture is its scene, with the bare words under the page's own and the full ones once the tile moves
     heroWords = open0 < 0.999 ? cards!.full : cards!.bare;
     hero.coverOwn.map.value = hero.portalOwn.card.value = rooms[0].texture;
+    const rest = open0 >= 0.999;
+    rest ? heroScene.reach(1, 1) : heroScene.reach(heroFit.x, heroFit.y);
+    for (const own of [hero.coverOwn, hero.portalOwn]) rest ? own.fit.value.copy(heroFit) : own.fit.value.set(1, 1);
     const hx = pointer.on ? (pointer.px / vw) * 2 - 1 : 0, hy = pointer.on ? (pointer.py / vh) * 2 - 1 : 0;
     // Which tiles are drawn, and how far each has sunk into the haze
     for (const t of tiles) {
@@ -961,7 +964,7 @@ export async function start() {
     if (Math.abs(lay.L - f) > 1 && hides(tiles[lay.L - 1], lastT)) lastT.seen = null;
     hall.wall.visible = !filling;
     // The hero's points move only while its tile is on screen
-    if (hero.seen) heroScene.update((heroTime += dt), hx, hy, pointer.on && route === null && open0 > 0.999, still);
+    if (hero.seen) heroScene.update((heroTime += dt), v, hx, hy, pointer.on && route === null && open0 > 0.999, still);
 
     // Rooms behind the open portals: layout of the video. The pointer does nothing to it.
     let projEntry = 0;
@@ -1126,7 +1129,7 @@ export async function start() {
     });
     // The ending's words: each stage drifts up at half the page's speed. The same hard line that wipes the picture from
     // About to Skills cuts those two, in the same frame as the picture, so neither ever flashes unclipped. Contact does
-    // not move: its lines fade up in turn once the city fills the screen, and hide again if you scroll back.
+    // not move: its lines fade up in turn once the fan fills the screen, and hide again if you scroll back.
     const stage = stageAt(lay, v), lineY = vh * (1 - wipe);
     stages.forEach((st, i) => {
       if (still) {
@@ -1152,9 +1155,8 @@ export async function start() {
     });
     if (lastOn && portal >= 0.999) reveal.classList.add("shown");
     else if (portal < 0.95) reveal.classList.remove("shown");
-    // The bar marks where you are: the top, or Contact
-    const at = state === "intro" ? 0 : lastOn && stage === 2 ? 1 : -1;
-    barLinks.forEach((a, k) => (k === at ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
+    // The bar marks the top
+    state === "intro" ? barMe.setAttribute("aria-current", "true") : barMe.removeAttribute("aria-current");
     const act = activeIndex(lay, v);
     listButtons.forEach((b, i) => (i === act ? b.setAttribute("aria-current", "location") : b.removeAttribute("aria-current")));
 
@@ -1306,16 +1308,6 @@ export async function start() {
       goTile(i);
     }),
   );
-  document.querySelectorAll<HTMLElement>("[data-stage-go]").forEach((el) =>
-    el.addEventListener("click", (e) => {
-      e.preventDefault();
-      const k = Number(el.dataset.stageGo);
-      if (walking) return void leaveWalk(true).then(() => scrollToV(stageStop(lay, k)));
-      route !== null ? close() : null;
-      if (still) stages[k].scrollIntoView({ block: "start" });
-      else scrollToV(stageStop(lay, k));
-    }),
-  );
 
   // The wheel belongs to Lenis. The one exception is an open project, which keeps the drum still and closes
   // only after a deliberate scroll of about a quarter of the screen, not on a nudge.
@@ -1457,11 +1449,12 @@ export async function start() {
     root.classList.add("scene-on");
     frame = requestAnimationFrame(loop);
   };
-  // LOADING plays once a visit: coming back to the home page later in the same tab skips it (a refresh does not)
+  // LOADING plays once a visit: coming back to the top later in the same tab, the hero only builds itself up (a refresh
+  // plays it again)
   const seen = !reload && sessionStorage.getItem("loaded") === "1";
   if (still || wrapper.scrollTop > 0 || seen) {
     if (wrapper.scrollTop > 0) root.classList.add("arriving");
-    heroScene.skip();
+    still || wrapper.scrollTop > 0 || route !== null ? heroScene.skip() : heroScene.rise();
     const room = route === null ? null : tiles[route + 1].room.scene.userData.wake?.();
     await Promise.race([Promise.all([warm(() => wait(0), () => {}), ...media.map((m) => m.grab())]), wait(20000)]);
     // A linked project's room starts dressed, if its textures come soon

@@ -1,13 +1,13 @@
 ---
 // The closing question, the resume (the one thing to open), then the email and the other ways to reach me, quieter.
-// Used in the server aisle at the end of the film and at the foot of every page past it. The square by the resume is the
-// aisle's last status light, left on once the room has powered down (--last, set by the scene; hidden elsewhere).
+// Used at the end of the film, on the hub of the fan, and at the foot of every page past it. The square by the resume is the
+// last light left on once the day behind the fan has gone (--last, set by the scene; hidden elsewhere).
 import { links } from "../info/links";
 import { contributions } from "../github";
 const { tag = "h2", heading = "Let's talk." } = Astro.props;
 const H = tag;
 // The last three months of GitHub contributions, a dot for each day lit by its count, six to a column, oldest first
-// (none if the build could not read GitHub). At the end of the film it sits at the very bottom of the screen.
+// (none if the build could not read GitHub).
 const cal = await contributions();
 const recent = (cal?.weeks.flat() ?? []).filter((n) => n >= 0).slice(-90);
 const top = Math.max(1, ...recent);

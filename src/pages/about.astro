@@ -1,120 +1,167 @@
 ---
-// The longer About, past the film: who I am, what I build, how I work, where I study, and how to reach me. As on
-// Fojcik's, it carries what the home page does not: the services and the way of working, not the skills again
+// The longer About, past the film: who I am, what I build, how I work, where I study, and how to reach me. It is a film
+// of its own in the same building (scripts/about.ts): each .shot is one room, pinned while its panels go by, and
+// each panel names the figure (data-fig) that stands beside it in the hero's points.
 import Page from "../layouts/Page.astro";
+import { projects } from "../data";
 import { schools } from "../info/education";
-import { links } from "../info/links";
 const build = [
-  { name: "Databases", text: "Schemas designed to hold up, with constraints, triggers, least-privilege logins and audit trails, so the data stays correct and every change is on record." },
-  { name: "Backends", text: "The services and APIs on top of them, including sign-in, roles and tests, so the interface can trust what it gets back." },
+  { name: "Databases", fig: "data", text: "Schemas designed to hold up, with constraints, triggers, least-privilege logins and audit trails, so the data stays correct and every change is on record." },
+  { name: "Backends", fig: "web", text: "The services and APIs on top of them, including sign-in, roles and tests, so the interface can trust what it gets back." },
 ];
 const steps = [
-  { name: "Requirements", text: "Work out what the system has to do with the people who will run it, in an SRS and use cases." },
-  { name: "Model", text: "Map the data and how it moves through ER and data flow diagrams, then normalize the schema." },
-  { name: "Build", text: "Schema first, then the backend, then the interface on top." },
-  { name: "Test and ship", text: "Tests against a real database, then automated builds and deploys." },
+  { name: "Requirements", fig: "cases", text: "Work out what the system has to do with the people who will run it, in an SRS and use cases." },
+  { name: "Model", fig: "tables", text: "Map the data and how it moves through ER and data flow diagrams, then normalize the schema." },
+  { name: "Build", fig: "layers", text: "Schema first, then the backend, then the interface on top." },
+  { name: "Test and ship", fig: "shipped", text: "Tests against a real database, then automated builds and deploys." },
 ];
 const when = (s: (typeof schools)[number]) => [s.period, s.detail, ...(s.honors ?? [])].filter(Boolean).join(", ");
 ---
 
 <Page about title="About, Jed Lawrence Engbino">
-  <canvas class="field" aria-hidden="true"></canvas>
-  <p class="label">About</p>
-  <h1>I build the systems a business runs on.</h1>
+  <Fragment slot="before">
+    {/* Decided before the page is first drawn: without WebGL 2 the rooms are left out and the page is a plain column */}
+    <script is:inline>if (window.WebGL2RenderingContext) document.documentElement.classList.add("figs");</script>
+    <canvas class="rooms" aria-hidden="true"></canvas>
+    <span class="place label" aria-hidden="true"><i>Jeddah</i></span>
+    <span class="place label" aria-hidden="true"><i>Manila</i></span>
+  </Fragment>
 
-  <div class="bio">
-    <p>
-      I'm Jed Lawrence Engbino, Renz for short. I study Information Systems at De La Salle – College of Saint Benilde in
-      Manila, where I made the Dean's List (Second Honors) for 2024–2025. Before that I finished high school in Jeddah,
-      Saudi Arabia, in the STEM track, with high honors.
-    </p>
-    <p>
-      Most of my work sits under the interface, in the database and the backend. On Revora I led the build and designed a
-      normalized 15-table schema, with triggers that hash passwords and log every change. For Barangay 43 in Pasay City I
-      built the backend for documents, households and security. At HackFest GDG Loyola 2026 I led VerifAI, which finds
-      sources for student research papers and checks that they exist.
-    </p>
-  </div>
-
-  <section>
-    <h2 class="label">What I build</h2>
-    <div class="pair">
-      {build.map((b) => (<div><h3>{b.name}</h3><p>{b.text}</p></div>))}
+  <section class="shot" data-room="well" style="--n: 1">
+    <div class="frame">
+      <div class="beat right" data-fig="me">
+        <h1>Hi, I'm Renz.</h1>
+        <div class="bio">
+          <p>
+            Jed Lawrence Engbino in full. I study Information Systems at De La Salle – College of Saint Benilde in Manila,
+            where I made the Dean's List (Second Honors) for 2024–2025. Before that I finished high school in Jeddah, Saudi
+            Arabia, in the STEM track, with high honors.
+          </p>
+          <p>
+            Most of my work sits under the interface, in the database and the backend. On Revora I led the build and
+            designed a normalized 15-table schema, with triggers that hash passwords and log every change. For Barangay 43 in
+            Pasay City I built the backend for documents, households and security. At HackFest GDG Loyola 2026 I led VerifAI,
+            which finds sources for student research papers and checks that they exist.
+          </p>
+        </div>
+      </div>
     </div>
   </section>
 
-  <section>
-    <h2 class="label">How I work</h2>
-    <ol class="rows">
-      {steps.map((s, i) => (<li><span class="label">[0{i + 1}]</span><div><h3>{s.name}</h3><p>{s.text}</p></div></li>))}
-    </ol>
-  </section>
+  {
+    build.map((b, i) => (
+      <section class={`shot ${i ? "" : "pale"}`} data-room={i ? "works" : "archive"} style="--n: 1">
+        <div class="frame">
+          <div class="beat right" data-fig={b.fig}>
+            <p class="label">What I build</p>
+            <h2>{b.name}</h2>
+            <p class="say">{b.text}</p>
+          </div>
+        </div>
+      </section>
+    ))
+  }
 
-  <section>
-    <h2 class="label">Education</h2>
-    <div class="rows">
+  <section class="shot" data-room="site" style={`--n: ${steps.length}`}>
+    <div class="frame">
       {
-        schools.map((s) => (
-          <div>
-            <p class="label">{s.where}</p>
-            <div>
-              <h3>{s.name}</h3>
-              <p>{s.degree.replaceAll(" · ", ", ")}</p>
-              <p class="dim">{when(s)}</p>
-              {s.courses && <p class="courses">{s.courses.map((c) => c.name).join(" · ")}</p>}
-            </div>
+        steps.map((s, i) => (
+          <div class="beat left" data-fig={s.fig}>
+            <p class="label">How I work <span>[0{i + 1}]</span></p>
+            <h2>{s.name}</h2>
+            <p class="say">{s.text}</p>
           </div>
         ))
       }
     </div>
   </section>
+
+  <section class="shot" data-room="desks" style="--n: 1">
+    <div class="frame">
+      <div class="beat right" data-fig="globe">
+        <h2 class="label">Education</h2>
+        {
+          schools.map((s) => (
+            <div class="school">
+              <p class="label">{s.where}</p>
+              <h3>{s.name}</h3>
+              <p>{s.degree.replaceAll(" · ", ", ")}</p>
+              <p class="dim">{when(s)}</p>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="courses">
+    <h2 class="label">Coursework</h2>
+    <ul>
+      {
+        schools.flatMap((s) => s.courses ?? []).map((c) => {
+          const project = projects.find((p) => p.slug === c.project);
+          return <li>{c.name}{project && <a href={`/#projects/${project.slug}`}>{project.name}</a>}</li>;
+        })
+      }
+    </ul>
+  </section>
 </Page>
 
 <script>
-  // A field of points behind the page, like the hero's sculpture: they drift a little, and part and light up around the
-  // pointer, then spring back. Still with reduced motion.
-  const c = document.querySelector<HTMLCanvasElement>(".field")!, x = c.getContext("2d")!;
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const GAP = 28, pts: { x: number; y: number; dx: number; dy: number; l: number }[] = [];
-  let w = 0, h = 0, dpr = 1, px = -1e4, py = -1e4, ink = "#fff";
-  const size = () => {
-    dpr = Math.min(2, devicePixelRatio);
-    w = c.width = innerWidth * dpr; h = c.height = innerHeight * dpr;
-    ink = getComputedStyle(document.body).color;
-    pts.length = 0;
-    for (let y = GAP / 2; y < innerHeight; y += GAP) for (let i = GAP / 2; i < innerWidth; i += GAP) pts.push({ x: i, y, dx: 0, dy: 0, l: 0 });
-  };
-  addEventListener("resize", size);
-  addEventListener("pointermove", (e) => { px = e.clientX; py = e.clientY; });
-  document.addEventListener("pointerleave", () => { px = py = -1e4; });
-  size();
-  const frame = (t: number) => {
-    x.clearRect(0, 0, w, h);
-    x.fillStyle = ink;
-    for (const p of pts) {
-      const ex = p.x - px, ey = p.y - py, d2 = ex * ex + ey * ey, near = Math.exp(-d2 / 9000);
-      const d = Math.sqrt(d2) || 1;
-      // pushed out from the pointer, pulled home, with a slow drift of their own
-      p.dx += (ex / d) * near * 2.4 - p.dx * 0.08;
-      p.dy += (ey / d) * near * 2.4 - p.dy * 0.08;
-      p.l += (near - p.l) * 0.1;
-      const sx = p.x + p.dx + Math.sin(t / 2400 + p.y * 0.02) * 1.5, sy = p.y + p.dy + Math.cos(t / 2800 + p.x * 0.02) * 1.5;
-      x.globalAlpha = 0.12 + 0.75 * p.l;
-      x.fillRect(sx * dpr, sy * dpr, (1 + 1.5 * p.l) * dpr, (1 + 1.5 * p.l) * dpr);
-    }
-    if (!still) requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
+  const canvas = document.querySelector<HTMLCanvasElement>(".rooms")!;
+  if (document.documentElement.classList.contains("figs"))
+    import("../scripts/about")
+      .then(({ makeAbout }) => { const about = makeAbout(canvas); if (import.meta.env.DEV) Object.assign(window, { about }); })
+      .catch((e) => { document.documentElement.classList.remove("figs", "rolling"); if (import.meta.env.DEV) console.error(e); }); // no rooms: the page closes up around its words
 </script>
 
 <style>
-  .field { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
-  :global(.page) > .label { margin-bottom: 22px; color: inherit; }
-  h1 { max-width: 14ch; }
-  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
-  .pair > div { padding-top: 16px; border-top: 1px solid #ffffff2e; }
-  .pair h3 { font-size: clamp(26px, 2.6vw, 38px); font-weight: 700; letter-spacing: -0.035em; line-height: 1.05; }
-  .pair p { margin-top: 14px; font-size: clamp(16px, 1.3vw, 19px); line-height: 1.45; color: #ffffffc7; }
-  .courses { margin-top: 12px !important; color: var(--dim); }
-  @media (max-width: 767.98px) { .pair { grid-template-columns: 1fr; gap: 28px; } }
+  .rooms { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+  :global(html:not(.figs)) .rooms { display: none; }
+  .place { position: fixed; z-index: -1; left: 0; top: 0; color: #fff; opacity: 0; pointer-events: none; }
+  .place i { position: absolute; top: 32px; left: 0; translate: -50%; font-style: normal; padding: 1px 5px; background: rgb(0 0 0 / .8); }
+  .label { color: inherit; }
+  .label span { margin-left: 0.6em; }
+  :global(.page) section { display: block; margin: 0; }
+  :global(.page) section .label { padding: 0; }
+
+  h1 { margin: 0 0 clamp(18px, 3.5vh, 34px); }
+  h2:not(.label) { margin-top: 18px; font-size: clamp(44px, 7vw, 104px); font-weight: 700; letter-spacing: -0.045em; line-height: 0.95; text-wrap: balance; }
+  .say { max-width: 27em; margin-top: 26px; font-size: clamp(17px, 1.4vw, 21px); line-height: 1.45; text-wrap: pretty; }
+  :global(.page) .bio { margin: 0; font-size: clamp(15px, 2.4svh, clamp(18px, 1.6vw, 22px)); } /* a low screen still holds all of it */
+  .school { margin-top: clamp(28px, 5vh, 48px); }
+  .school h3 { margin: 12px 0 10px; font-size: clamp(24px, 2.6vw, 38px); font-weight: 700; letter-spacing: -0.035em; line-height: 1.05; text-wrap: balance; }
+  .school p:not(.label) { margin-top: 4px; line-height: 1.45; }
+
+  .courses { padding: clamp(40px, 10vh, 100px) 0 0; }
+  .courses ul { columns: 3; column-gap: 24px; margin-top: 28px; list-style: none; }
+  .courses li { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-bottom: 1px solid #ffffff3d; break-inside: avoid; font-size: 15px; line-height: 1.4; }
+  .courses a { text-decoration: underline 1px #999; text-underline-offset: 5px; }
+
+  /* Without the rooms: one column on black */
+  :global(html:not(.figs)) .beat { margin-bottom: clamp(56px, 12vh, 110px); }
+
+  /* With them: a room a section. The sections are only lengths of scroll; their words stand fixed over the picture, and the
+     script moves them with the scroll and cuts them with the wipe (scripts/about.ts) */
+  :global(.figs .page) { width: 100%; padding: 0; }
+  :global(.figs .shade) { opacity: var(--shade, 0); }
+  :global(.figs) .shot { height: calc(var(--n) * 130svh); }
+  :global(.figs) .pale { color: var(--ink); }
+  :global(.figs) .frame { position: fixed; inset: 0; height: 100svh; overflow: hidden; perspective: 1100px; mask-image: linear-gradient(transparent 48px, #000 104px); } /* the words go out before they reach the header */
+  :global(.figs) .courses { position: relative; }
+  :global(.figs .foot) { min-height: 100svh; justify-content: center; margin-top: clamp(60px, 14vh, 140px); padding: 80px 0 40px; } /* a screen to itself at the end, the courses gone */
+  :global(.figs) .beat { position: absolute; inset: 0 var(--edge); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; will-change: transform, opacity; }
+  :global(.figs:not(.rolling)) .beat { opacity: 0; } /* until the film's first frame places them */
+  :global(.figs) .right { right: 50%; transform-origin: 0 50%; }
+  :global(.figs) .left { left: 56%; transform-origin: 100% 50%; }
+  :global(.figs) .courses { padding-inline: var(--edge); }
+
+  @media (max-width: 767.98px) {
+    :global(.figs) .beat { inset: 0 var(--edge); justify-content: flex-end; padding-bottom: 9svh; }
+    h1 { margin-bottom: 14px; }
+    .school { margin-top: 18px; }
+    .school h3 { margin: 6px 0; font-size: 22px; }
+    .school p:not(.label) { margin-top: 2px; font-size: 14px; line-height: 1.35; }
+    .courses ul { columns: 1; }
+  }
 </style>

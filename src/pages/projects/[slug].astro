@@ -84,7 +84,6 @@ const commas = (s: string) => s.replaceAll(" · ", ", ");
         e.preventDefault();
         walk.leave().then(() => location.assign(close.href));
       });
-      document.querySelector(".bar [href='#contact']")!.addEventListener("click", (e) => (e.preventDefault(), walk.end()));
       if (import.meta.env.DEV) Object.assign(window, { walk });
       await walk.ready;
       walk.begin();

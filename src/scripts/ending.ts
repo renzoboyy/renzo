@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { SQL } from "./sql";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { makeFan } from "./fan";
 import { lights } from "./rooms";
 
 // The closing tile's world: three shots, built from code, solid, lit, foggy, strictly grey.
@@ -10,9 +11,8 @@ import { lights } from "./rooms";
 //   B, for Skills: a building's cable riser, a square shaft whose walls carry ladder trays of cables, conduits and
 //      junction boxes, lit by their blinking link lights. As the camera falls on, it rolls about the view (Fojcik's city
 //      does the same).
-//   C, for Contact: a night rooftop (its parapet along the bottom) over a city of towers with a few lit windows, seen
-//      first through a window that opens in the middle of the riser, tilted with its roll, and grows and straightens
-//      until it fills the screen. The pointer lights the windows around it.
+//   C, for Contact: the building's great fan, with the day behind it (fan.ts), seen first through a window that opens in
+//      the middle of the riser, tilted with its roll, and grows and straightens until it fills the screen.
 // A and B are endless: their modules are recycled modulo the step, so the camera can sink forever.
 // A hard horizontal wipe, climbing from the bottom, switches from A to B per pixel. The film finish (lens, grain,
 // vignette) is the site's own final pass (FILM_F), over this and everything else.
@@ -34,9 +34,6 @@ function tone(g: THREE.BufferGeometry, v: number) {
 }
 
 // A soft grey noise for the concrete
-// The city at night: towers either side of a long street, each face a grid of windows, some lit. Everything is
-// twisted about the street's axis by how far ahead of the camera it stands (uTwist radians a unit), so the far blocks
-// curl up overhead. power(camZ, off): where the camera is, and how far the windows have gone out (0..1).
 export function concrete() {
   const n = 256, c = document.createElement("canvas");
   c.width = c.height = n;
@@ -417,90 +414,7 @@ export function makeEnding(renderer: THREE.WebGLRenderer) {
     cores.renderOrder = 2;
   }
 
-  /* ── C: the rooftop. A parapet and a rail at the bottom of the frame, a water tank, and beyond them a city of towers
-     going into the haze, almost every window dark ── */
-  const sceneC = new THREE.Scene(), FOG_C = 0.0042, HAZE = 0.17;
-  sceneC.background = new THREE.Color(HAZE * 0.35, HAZE * 0.35, HAZE * 0.35);
-  const camC = new THREE.PerspectiveCamera(52, 1, 0.1, 700);
-  // The sky: dark overhead, the city's glow at the horizon
-  const sky = new THREE.Mesh(
-    new THREE.PlaneGeometry(2400, 500),
-    new THREE.ShaderMaterial({
-      vertexShader: "varying float vY; void main(){ vY=position.y; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
-      fragmentShader: `varying float vY; void main(){ float t=clamp((vY+250.)/500.,0.,1.); gl_FragColor=vec4(vec3(${HAZE.toFixed(3)}*1.3*exp(-max(t-.47,0.)*9.)+.012),1.); }`,
-      depthWrite: false,
-    }),
-  );
-  sky.position.set(0, 0, -620);
-  sky.renderOrder = -1;
-  // The towers: unit boxes stood on their bases, each wall drawn with storeys of windows in the shader, a few lit.
-  // The pointer lights the windows around it, each at its own threshold, so they switch on one by one and go dark
-  // one by one as its trail fades; a window right at its threshold buzzes like an old tube.
-  const TRAIL = 24, trail = Array.from({ length: TRAIL }, () => new THREE.Vector3(9, 9, 0));
-  let trailHead = 1;
-  const uVP = { value: new THREE.Matrix4() }, uAspect = { value: 1 };
-  const towerMat = new THREE.ShaderMaterial({
-    uniforms: { uDens: { value: FOG_C }, uHaze: { value: HAZE }, uTime, uVP, uAspect, uTrail: { value: trail } },
-    vertexShader: `varying vec3 vW, vN; varying float vSeed;
-      void main(){
-        vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);
-        vW=w.xyz; vN=normal; vSeed=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453);
-        gl_Position=projectionMatrix*viewMatrix*w;
-      }`,
-    fragmentShader: `uniform float uDens, uHaze, uTime, uAspect; uniform mat4 uVP; uniform vec3 uTrail[${TRAIL}];
-      varying vec3 vW, vN; varying float vSeed;
-      float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
-      void main(){
-        float face=.5+.5*dot(vN,normalize(vec3(-.5,.4,.7)));
-        float c=.07+.09*face;
-        if(abs(vN.y)<.5){
-          float along=abs(vN.x)>.5?vW.z:vW.x;
-          vec2 cell=floor(vec2(along/1.7,vW.y/3.1)), f=fract(vec2(along/1.7,vW.y/3.1));
-          float win=step(.18,f.x)*step(f.x,.82)*step(.22,f.y)*step(f.y,.72);
-          float lit=step(.9,h(cell+vSeed*91.));
-          // Where this window sits on screen, and how warm the pointer's trail is there
-          vec3 mid=abs(vN.x)>.5?vec3(vW.x,(cell.y+.5)*3.1,(cell.x+.5)*1.7):vec3((cell.x+.5)*1.7,(cell.y+.5)*3.1,vW.z);
-          vec4 q=uVP*vec4(mid,1.); vec2 sp=q.xy/q.w; float heat=0.;
-          for(int i=0;i<${TRAIL};i++){ vec2 e=(sp-uTrail[i].xy)*vec2(uAspect,1.); heat=max(heat,uTrail[i].z*exp(-dot(e,e)*28.)); }
-          float thr=.12+.85*h(cell*3.7+vSeed*13.), m=heat-thr;
-          float buzz=m<.06?step(.45,h(vec2(floor(uTime*16.),cell.x+cell.y*7.+vSeed))):1.;
-          // Dimmer right behind the centred Contact words, so they stay readable
-          float calm=mix(.45,1.,max(smoothstep(.35,.6,abs(sp.x)),smoothstep(.5,.75,abs(sp.y))));
-          lit=max(lit,step(0.,m)*buzz*calm);
-          c=mix(c,.025,win)+win*lit*(.6+.6*h(cell*1.7+3.));
-        }
-        float d=length(vW-cameraPosition);
-        gl_FragColor=vec4(vec3(mix(c,uHaze,1.-exp(-pow(d*uDens,2.)))),1.);
-      }`,
-  });
-  const cityGroup = new THREE.Group(), r3 = rng(41), tops: THREE.Vector3[] = [];
-  {
-    const cells: THREE.Matrix4[] = [], m = new THREE.Matrix4();
-    for (let z = -26; z > -520; z -= 11)
-      for (let x = -360; x < 360; x += 11) {
-        if (r3() < 0.12) continue;
-        const w = 5 + r3() * 4.5, dpt = 5 + r3() * 4.5, tall = r3() < 0.06, hgt = tall ? 70 + r3() * 40 : 18 + r3() * r3() * 55;
-        const px = x + (r3() - 0.5) * 3, pz = z + (r3() - 0.5) * 3;
-        cells.push(m.clone().compose(new THREE.Vector3(px, -62, pz), new THREE.Quaternion(), new THREE.Vector3(w, hgt, dpt)));
-        if (tall) tops.push(new THREE.Vector3(px, -62 + hgt + 0.6, pz));
-      }
-    const city = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), towerMat, cells.length);
-    cells.forEach((c, i) => city.setMatrixAt(i, c));
-    city.frustumCulled = false;
-    cityGroup.add(city, lights(tops, { size: 1.4, blink: 0.6, strength: 0.8, fog: FOG_C * 0.6 }));
-  }
-  // The rooftop in front: the parapet and the roof
-  const roofY = -1.75, wallZ = -2.4;
-  const roofParts: THREE.BufferGeometry[] = [];
-  const put = (g: THREE.BufferGeometry, x: number, y: number, z: number, shade: number) => roofParts.push(tone(g.translate(x, y, z), shade));
-  put(new RoundedBoxGeometry(24, 0.95, 0.32, 2, 0.04), 0, roofY + 0.475, wallZ, 0.8);
-  put(new THREE.BoxGeometry(24, 0.04, 10), 0, roofY - 0.02, wallZ + 5, 0.45);
-  const roof = new THREE.Mesh(mergeGeometries(roofParts.map((g) => (g.index ? g.toNonIndexed() : g)))!, new THREE.MeshStandardMaterial({ color: 0x9a9a9a, roughness: 0.92, vertexColors: true, map: concrete() }));
-  const moon = new THREE.DirectionalLight(0xffffff, 1.1);
-  moon.position.set(-6, 8, 4);
-  const doorLamp = new THREE.PointLight(0xffffff, 5, 9, 1.6); // a lamp over the stair door behind, on the left
-  doorLamp.position.set(-3.5, roofY + 2.6, 2.5);
-  sceneC.add(sky, cityGroup, roof, moon, doorLamp, new THREE.HemisphereLight(0xffffff, 0x000000, 0.3));
+  const fan = makeFan();
 
   /* ── The composite: the shots, the wipe and the window ── */
   const [tA, tB, tC] = [0, 1, 2].map(() => new THREE.WebGLRenderTarget(2, 2, { samples: 4 }));
@@ -537,8 +451,9 @@ export function makeEnding(renderer: THREE.WebGLRenderer) {
     sizeA = { w, h };
     for (const t of [tA, tB, tC, ...targets]) t.setSize(w, h);
     comp.aspect.value = vw / vh;
+    fan.size(vw, vh);
     comp.px.value = 1 / vh;
-    for (const c of [camA, camB, camC]) {
+    for (const c of [camA, camB]) {
       c.aspect = vw / vh;
       c.setViewOffset(vw, vh, -shift(phone).x * vw, 0, vw, vh);
       c.updateProjectionMatrix();
@@ -553,7 +468,7 @@ export function makeEnding(renderer: THREE.WebGLRenderer) {
   };
 
   // time: seconds; travel: units flown; wipe: 0..1; roll: radians; turn: the riser's roll, radians; portal: how far the
-  // window onto C has opened (0..1); off: how far the office's lights have gone out (0..1); nx, ny: the pointer in -1..1
+  // window onto C has opened (0..1); off: how far the day has gone (0..1); nx, ny: the pointer in -1..1
   function update(o: { time: number; dt: number; travel: number; wipe: number; roll: number; turn: number; portal: number; off: number; nx: number; ny: number; cur: [number, number] | null; instant: boolean }) {
     uTime.value = o.time;
     const k = o.instant ? 1 : 1 - Math.exp(-5 * o.dt);
@@ -578,22 +493,8 @@ export function makeEnding(renderer: THREE.WebGLRenderer) {
     strips.position.y = -o.travel;
     lampB.position.set(0, -o.travel - 2.6, -0.6);
     lampB2.position.set(0, -o.travel + 0.6, 0.6);
-    // C: the camera stands back as the window opens and comes up to the parapet as it fills, then on a little
-    camC.position.set(Math.sin(o.time * 0.05) * 0.25, 0, 1.6 + 3.2 * (1 - eased) - 0.9 * o.off);
-    camC.rotation.set(-0.05 + pan.y * 0.05, -pan.x * 0.1, 0, "YXZ");
-    camC.updateMatrixWorld(true);
-    // The trail: the pointer's own spot stays warm, the points it leaves behind cool over about three seconds
-    for (let i = 1; i < TRAIL; i++) trail[i].z = Math.max(0, trail[i].z - o.dt / 3);
-    if (o.cur && g > 0.5) {
-      const last = trail[(trailHead + TRAIL - 3) % (TRAIL - 1) + 1];
-      if (Math.hypot(o.cur[0] - last.x, o.cur[1] - last.y) > 0.05) {
-        trail[trailHead].set(o.cur[0], o.cur[1], 1);
-        trailHead = (trailHead % (TRAIL - 1)) + 1;
-      }
-      trail[0].set(o.cur[0], o.cur[1], 1);
-    } else trail[0].z = 0;
-    uVP.value.multiplyMatrices(camC.projectionMatrix, camC.matrixWorldInverse);
-    uAspect.value = comp.aspect.value;
+    // C: the camera stands back as the window opens and comes up to the fan as it fills
+    fan.update({ time: o.time, dt: o.dt, turned: o.travel * 0.09, back: 4 * (1 - eased), off: o.off, nx: pan.x, ny: pan.y, cur: g > 0.5 ? o.cur : null });
   }
 
   // box: the part of the screen the closing tile shows in. Each shot is drawn only where it will be seen in it: A above
@@ -611,7 +512,7 @@ export function makeEnding(renderer: THREE.WebGLRenderer) {
       // The turned window's reach either side of its middle, as COMPOSITE_F places it
       const ar = comp.aspect.value, co = Math.abs(Math.cos(comp.angle.value)), si = Math.abs(Math.sin(comp.angle.value));
       const u = 0.625 * open * (co + si / ar), v = 0.625 * open * (co + si * ar);
-      shoot(sceneC, camC, tC, 0.6 - u, 0.5 - v, 0.6 + u, 0.5 + v);
+      shoot(fan.scene, fan.camera, tC, 0.6 - u, 0.5 - v, 0.6 + u, 0.5 + v);
     }
     if (wipe < 0.999 && !covered) shoot(sceneA, camA, tA, 0, wipe);
     if (wipe > 0.001 && !covered) shoot(sceneB, camB, tB, 0, 0, 1, wipe);
@@ -619,6 +520,6 @@ export function makeEnding(renderer: THREE.WebGLRenderer) {
   }
 
   // Every shot, its camera and what it is drawn into (null: the closing tile's own picture), to warm up
-  const scenes: [THREE.Object3D, THREE.Camera, THREE.WebGLRenderTarget | null][] = [[sceneA, camA, tA], [sceneB, camB, tB], [sceneC, camC, tC], [film, filmCam, null]];
+  const scenes: [THREE.Object3D, THREE.Camera, THREE.WebGLRenderTarget | null][] = [[sceneA, camA, tA], [sceneB, camB, tB], [fan.scene, fan.camera, tC], [film, filmCam, null]];
   return { size, update, render, shift, scenes, size2: () => sizeA };
 }

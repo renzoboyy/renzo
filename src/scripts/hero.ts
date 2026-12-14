@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import * as S from "./shaders";
+import { makeFlood } from "./flood";
 
 // The hero's scene, after Fojcik's (a subject made of points, in a dark wire room): one sculpture of white points that
 // takes my portrait first, then the shape of each thing I build in turn, and flows from one to the next.
@@ -12,7 +13,7 @@ import * as S from "./shaders";
 // two services. Points are drawn with depth: sharp at the sculpture's middle distance, softer and dimmer before and
 // behind it, and lit from one side by a light that slowly circles. The page's words are laid over it last.
 
-const N = 22000;
+export const N = 22000;
 const HOLD = 2.7, FLOW = 1.4, SPREAD = 0.55; // seconds a shape holds, a point's flight, how staggered the flights are
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
@@ -48,8 +49,9 @@ const onSegment = (a: THREE.Vector3, b: THREE.Vector3, out: THREE.Vector3, jitte
 const PORTRAIT_H = 4.35 * 1.15, PORTRAIT_X = 0;
 // The sculpture's one resting pose, shared by every shape and the loading screen, so nothing turns, grows or moves
 // between them: only the points travel. Each shape is built to look right in it.
-const YAW = -0.35, GROW = 1.2;
-function portrait(fallback: Shape): Shape {
+export const YAW = -0.35;
+const GROW = 1.2;
+export function portrait(fallback: Shape, done?: () => void): Shape {
   const sh = { p: new Float32Array(fallback.p), tag: new Uint8Array(N), t: new Float32Array(N), g: new Float32Array(N) };
   const img = new Image();
   img.onload = () => {
@@ -109,12 +111,13 @@ function portrait(fallback: Shape): Shape {
       sh.p[n * 3] = qx * Math.cos(-YAW) + qz * Math.sin(-YAW);
       sh.p[n * 3 + 2] = -qx * Math.sin(-YAW) + qz * Math.cos(-YAW);
     }
+    done?.();
   };
   img.src = "/portrait-map.png";
   return sh;
 }
 
-const disks = () =>
+export const disks = () =>
   shape((i, v, m) => {
     const k = i % 4, y = -1.25 + k * 0.83, r = 1.9, a = Math.random() * Math.PI * 2;
     m.tag = Do.Turn;
@@ -126,7 +129,7 @@ const disks = () =>
     }
   });
 
-const graph = () => {
+export const graph = () => {
   const nodes: THREE.Vector3[] = [];
   for (let k = 0; k < 28; k++) {
     const y = 1 - (2 * (k + 0.5)) / 28, r = Math.sqrt(1 - y * y), a = k * 2.399963;
@@ -259,23 +262,26 @@ function dot() {
 
 export function makeHero() {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x030303);
-  scene.fog = new THREE.Fog(0x030303, 11, 27);
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 80);
   const rig = new THREE.Group();
   rig.rotation.y = YAW; // already in its resting pose, which the loading screen is placed into
   scene.add(rig);
 
-  // The room: Fojcik's wire grid on the floor and the back wall, going into the dark
-  const grid = (size: number) => new THREE.GridHelper(size, size / 1.3, 0x2c2c2c, 0x2c2c2c);
-  const floor = grid(52);
-  floor.position.y = -3.35;
-  const back = grid(52);
-  back.rotation.x = Math.PI / 2;
-  back.position.z = -9;
-  scene.add(floor, back);
-  // the grid stays dark behind LOADING and comes up with the page's words
-  const gridMats = [floor, back].map((g) => Object.assign(g.material as THREE.LineBasicMaterial, { transparent: true, opacity: 0 }));
+  // The room: the building's flooded hall, gliding past behind the points, which hang over its water and show in it
+  const room = makeFlood();
+  // and a shade over its left, or on a phone its foot, under the header, and in the aisle behind the figure, so the words
+  // and the face read over the stone
+  // How much of the scene the picture takes in, in screens: 1 at rest; in the drum the tile is a little taller than the
+  // screen, and the picture takes in that much more, so the stone runs to the tile's own edges (reach)
+  const over = new THREE.Vector2(1, 1);
+  const shadeU = { phone: { value: 0 }, amount: { value: 0 }, over: { value: over } };
+  const shade = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    uniforms: shadeU, vertexShader: S.FILM_V, transparent: true, depthTest: false, depthWrite: false,
+    fragmentShader: "uniform float phone, amount; uniform vec2 over; varying vec2 vUv; void main(){ vec2 u=(vUv-.5)*over+.5, w=(u-vec2(mix(.64,.5,phone),mix(.5,.68,phone)))*mix(vec2(1.5,1.),vec2(.72,1.75),phone); float k=mix(smoothstep(.46,.26,u.x),smoothstep(.5,.4,u.y),phone)*.86; k=max(k,max(smoothstep(.84,.97,u.y)*.72,(1.-smoothstep(.27,.52,length(w)))*.9)); gl_FragColor=vec4(0.,0.,0.,k*amount); }",
+  }));
+  shade.frustumCulled = false;
+  shade.renderOrder = -1;
+  scene.add(shade);
 
   // The sculpture, which starts as the loading screen (shape LOAD, outside the cycle)
   const db = disks(), shapes = [portrait(db), db, graph(), frame(), apis()], CYCLE = shapes.length, LOAD = shapes.push(loader()) - 1;
@@ -292,10 +298,11 @@ export function makeHero() {
   geo.setAttribute("seen", new THREE.BufferAttribute(seen, 1).setUsage(THREE.DynamicDrawUsage));
   const dotU = {
     map: { value: dot() },
-    size: { value: 0.042 },
+    size: { value: 0.05 },
     scale: { value: 450 }, // half the target's height in pixels, set as it is drawn
     focus: { value: 12 }, // the sharp distance, set on resize
     light: { value: new THREE.Vector3(1, 0.5, 0.4).normalize() },
+    flip: { value: new THREE.Vector2(0, 0) }, // in the water: the line it is upside down about (clip y), and how bright; 0 for the points themselves
   };
   const points = new THREE.Points(
     geo,
@@ -305,21 +312,26 @@ export function makeHero() {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       vertexShader: `
-        uniform float size, scale, focus; uniform vec3 light;
+        uniform float size, scale, focus; uniform vec3 light; uniform vec2 flip;
         attribute float glow, seen;
         varying float vB;
         void main() {
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
           float depth = -mv.z, blur = min(abs(depth - focus) / 3.4, 1.0);
-          // lit from one side: points facing the light are brighter, the far side falls to a third
-          float lit = 0.5 + 0.5 * pow(clamp(dot(normalize(position + vec3(0.0001)), light) * 0.5 + 0.5, 0.0, 1.0), 1.6);
+          // lit from one side: points facing the light are brighter, the far side a little dimmer
+          float lit = 0.62 + 0.38 * pow(clamp(dot(normalize(position + vec3(0.0001)), light) * 0.5 + 0.5, 0.0, 1.0), 1.6);
           gl_PointSize = size * scale / depth * (1.0 + blur * 1.0) * (1.0 + glow * 0.9);
-          vB = seen * lit * (1.0 - blur * 0.4) / (1.0 + blur * 1.0) * (1.25 + glow * 2.6);
+          vB = seen * lit * (1.0 - blur * 0.4) / (1.0 + blur * 1.0) * (1.9 + glow * 2.6);
           gl_Position = projectionMatrix * mv;
+          if (flip.y > 0.0) {
+            float under = gl_Position.y / gl_Position.w - flip.x;
+            gl_Position.y = (flip.x - under * 0.75) * gl_Position.w;
+            vB *= flip.y * exp(-max(under, 0.0) * 1.1);
+          }
         }`,
       fragmentShader: `
         uniform sampler2D map; varying float vB;
-        void main() { gl_FragColor = vec4(vec3(0.86), texture2D(map, gl_PointCoord).a * vB); }`,
+        void main() { gl_FragColor = vec4(vec3(1.0), texture2D(map, gl_PointCoord).a * vB); }`,
     }),
   );
   points.frustumCulled = false;
@@ -328,42 +340,50 @@ export function makeHero() {
   // The page's words, laid over the picture last
   const words = new THREE.Mesh(
     new THREE.PlaneGeometry(2, 2),
-    new THREE.ShaderMaterial({ uniforms: { map: { value: null as THREE.Texture | null }, amount: { value: 0 } }, vertexShader: S.FILM_V, fragmentShader: "uniform sampler2D map; uniform float amount; varying vec2 vUv; void main(){ vec4 c=texture2D(map,vUv); gl_FragColor=vec4(c.rgb,c.a*amount); }", transparent: true, depthTest: false, depthWrite: false }),
+    new THREE.ShaderMaterial({ uniforms: { map: { value: null as THREE.Texture | null }, amount: { value: 0 }, over: { value: over } }, vertexShader: "uniform vec2 over; varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy/over,0.,1.); }", fragmentShader: "uniform sampler2D map; uniform float amount; varying vec2 vUv; void main(){ float k=clamp(amount*4.-vUv.x*3.,0.,1.); k=k*k*(3.-2.*k); vec4 c=texture2D(map,vUv+vec2(0.,(1.-k)*.025)); gl_FragColor=vec4(c.rgb,c.a*k); }", transparent: true, depthTest: false, depthWrite: false }),
   );
   words.frustumCulled = false;
   words.renderOrder = 10;
   scene.add(words);
 
   const look = new THREE.Vector3();
-  let side = 0; // how far right of the middle the shapes stand (the loading screen stays in the middle)
+  let side = 0, lift = 0; // how far right of the middle, and up, the shapes stand (the loading screen stays in the middle)
   // Fits the sculpture to the screen: right of the words on a wide screen, its middle at SIDE of the width (the left
   // holds the words), in the top part on a phone
   const resize = (w: number, h: number, phone: boolean) => {
     camera.aspect = w / h;
     const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    const dist = phone ? Math.max(10, 5.2 / camera.aspect / (2 * half) / 1.05) : Math.max(8.6, Math.min(5.2 / camera.aspect / (2 * half) / 0.44, 4.4 / (2 * half) / 0.6));
+    const dist = phone ? Math.max(10, 5.2 / camera.aspect / (2 * half) / 1.05) : Math.max(8.6, Math.min(5.2 / camera.aspect / (2 * half) / 0.44, camera.aspect < 1 ? Infinity : 4.4 / (2 * half) / 0.6));
     camera.position.set(0, dist * 0.22, dist);
     dotU.focus.value = Math.hypot(dist, dist * 0.22);
-    const fog = scene.fog as THREE.Fog;
-    fog.near = dist * 1.05 - 2;
-    fog.far = dist * 1.05 + 14;
     look.set(phone ? 0 : -0.1, phone ? -dist * 0.1 : 0.1, 0);
     const SIDE = 0.64;
+    lift = phone ? 0 : 0.2;
     side = phone ? 0 : (SIDE - 0.5) * 2 * dist * half * camera.aspect;
-    rest.compose(new THREE.Vector3(side, 0, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, YAW, 0)), new THREE.Vector3(GROW, GROW, GROW));
+    rest.compose(new THREE.Vector3(side, lift, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, YAW, 0)), new THREE.Vector3(GROW, GROW, GROW));
     unrest.copy(rest).invert();
     const lp = shapes[LOAD].p;
     for (let i = 0; i < N; i++) {
       q.fromArray(loadFlat, i * 3).applyMatrix4(unrest).toArray(lp, i * 3);
     }
     if (cur === LOAD) (pos.set(lp), from.set(lp), target.set(lp));
-    rig.position.x = side;
+    rig.position.set(side, lift, 0);
     camera.lookAt(look);
     camera.updateProjectionMatrix();
+    shadeU.phone.value = phone ? 1 : 0;
+    Object.assign(full, { w, h, x: phone ? 0 : SIDE - 0.5, y: phone ? 0.06 : -0.1 });
+    reach(1, 1);
+  };
+
+  const full = { w: 1, h: 1, x: 0, y: 0 };
+  const reach = (x: number, y: number) => {
+    over.set(x, y);
+    camera.setViewOffset(full.w, full.h, (-(x - 1) / 2) * full.w, (-(y - 1) / 2) * full.h, x * full.w, y * full.h);
+    room.size(full.w, full.h, full.x, full.y, x, y);
   };
 
   // Which shape: `cur` is the one being formed, since `since` on the scene's clock; a chosen one holds
-  let cur = LOAD, since = 0, chosen: number | null = null, last = 0, started = false;
+  let cur = LOAD, old = LOAD, since = 0, chosen: number | null = null, last = 0, started = false;
   // Loading: the real progress, the one shown (it never fills faster than MIN seconds, so it is seen to fill; it holds
   // full for a moment), when it finished (the morph starts) and who to tell
   const MIN = 1.6, HOLD_FULL = 0.45;
@@ -371,6 +391,7 @@ export function makeHero() {
   const go = (k: number, time: number) => {
     if (k === cur) return;
     from.set(target);
+    old = cur;
     cur = k;
     since = time;
   };
@@ -378,13 +399,15 @@ export function makeHero() {
   // The pointer as a ray in the sculpture's own space, and how fast it sweeps
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), inv = new THREE.Matrix4();
   const o = new THREE.Vector3(), d = new THREE.Vector3();
-  let pxL = 0, pyL = 0, gust = 0;
+  let pxL = 0, pyL = 0, gust = 0, rising = false;
+  const eye = { x: 0, y: 0 };
 
-  // time in seconds; px, py the pointer from -1 to 1 and on whether there is one; still holds everything at rest
-  const update = (time: number, px: number, py: number, on: boolean, still: boolean) => {
+  // time in seconds; v how far the page has scrolled (viewports), which the camera goes forward and rolls with; px, py the pointer from -1 to 1 and on whether there is one; still holds everything at rest
+  const update = (time: number, v: number, px: number, py: number, on: boolean, still: boolean) => {
     const dt = started ? Math.min(0.05, Math.max(0, time - last)) : 0;
     last = time;
     if (!started) (started = true), (since = time);
+    if (rising) (rising = false), (since = doneAt = time);
     if (cur === LOAD) {
       shown = Math.min(real, shown + dt / MIN);
       if (shown >= 1 && time - since > MIN + HOLD_FULL) {
@@ -396,7 +419,16 @@ export function makeHero() {
     // The page's words come up once the points have mostly reached the first shape
     const up = doneAt < -1 ? 1 : doneAt < 0 ? 0 : Math.min(1, Math.max(0, (time - doneAt - 0.9) / 0.8));
     (words.material as THREE.ShaderMaterial).uniforms.amount.value = up;
-    for (const m of gridMats) m.opacity = up;
+    shadeU.amount.value = up;
+    // The camera comes down the hall and down to the water as the points land, slows, and goes on gliding by itself
+    const since0 = doneAt < -1 || still ? 1e3 : doneAt < 0 ? 0 : time - doneAt, fall = Math.exp(-since0 * 1.15);
+    eye.x += ((still ? 0 : px) - eye.x) * (1 - Math.exp(-dt * 3));
+    eye.y += ((still ? 0 : py) - eye.y) * (1 - Math.exp(-dt * 3));
+    const t0 = still ? 0 : time;
+    room.update({
+      time: t0, travel: 40 + t0 * 0.55 + v * 7 - fall * 30, height: 1.5 + fall * 2.4 + v * 0.5, roll: 0.02 * Math.sin(t0 * 0.17) + v * 0.22 - fall * 0.35,
+      nx: eye.x, ny: eye.y, level: Math.min(1, since0 / 0.9), touch: on && !still && up === 1 ? [px, py] : null,
+    });
 
     // Turn to face the pointer, damped
     const k = still ? 1 : 1 - Math.exp(-dt * 4);
@@ -410,7 +442,7 @@ export function makeHero() {
 
     const sh = shapes[cur], to = sh.p, t = time - since;
     // The light circles slowly round the sculpture
-    dotU.light.value.set(Math.cos(time * 0.22), 0.55, Math.sin(time * 0.22)).normalize();
+    dotU.light.value.set(Math.cos(t0 * 0.22), 0.55, Math.sin(t0 * 0.22)).normalize();
     if (still) {
       pos.set(to);
       target.set(to);
@@ -429,6 +461,7 @@ export function makeHero() {
     pxL = px;
     pyL = py;
     gust += (Math.min(speed, 6) - gust) * (1 - Math.exp(-dt * 10));
+    const lit = Math.min(1, since0 ? since0 / 0.7 : +(cur === LOAD)); // coming up off the water, the points come out of the dark
     let push = 0;
     if (on && cur !== LOAD) {
       ndc.set(px, -py);
@@ -438,34 +471,37 @@ export function makeHero() {
       d.copy(ray.ray.direction).transformDirection(inv);
       push = 1.12 + gust * 3.5; // 30% under the first pass, which pushed too hard
     }
+    // A point's part in its shape's work: how it glows, and how much of it shows
+    let gls = 0, svs = 1;
+    const work = (of: (typeof shapes)[number], i: number) => {
+      const tag = of.tag[i], pt = of.t[i], pg = of.g[i];
+      gls = 0;
+      svs = 1;
+      if (tag === Do.Pulse) gls = Math.exp(-((pt - ((time * 0.45 + pg * 0.37) % 1)) ** 2) * 500);
+      else if (tag === Do.Type) {
+        const p = typed(pg);
+        svs = pt <= p ? 1 : 0.15;
+        gls = p < 1 ? Math.exp(-((pt - p) ** 2) * 3000) : 0;
+      } else if (tag === Do.Fill) {
+        svs = pt <= shown ? 1 : 0.07;
+        gls = shown < 1 ? Math.exp(-((pt - shown) ** 2) * 4000) : 0;
+      } else if (tag === Do.Travel) gls = Math.exp(-((pt - ((time * 0.42 + pg * 0.5) % 1)) ** 2) * 260);
+    };
     const R = 0.55 + gust * 0.12, R2 = R * R, K = 26, C = 5.2; // a spring, damped a little under critical: a wobble
     for (let i = 0; i < N; i++) {
       const j = i * 3;
       const e = cur === LOAD ? 1 : Math.min(1, Math.max(0, (t - lag[i]) / FLOW)), s = e * e * (3 - 2 * e);
-      let hx = to[j], hz = to[j + 2], gl = 0, sv = 1;
-      const tag = sh.tag[i], pt = sh.t[i], pg = sh.g[i];
-      if (tag === Do.Turn) {
-        const c = cs[pg], n = sn[pg];
+      let hx = to[j], hz = to[j + 2];
+      if (sh.tag[i] === Do.Turn) {
+        const c = cs[sh.g[i]], n = sn[sh.g[i]];
         hx = to[j] * c - to[j + 2] * n;
         hz = to[j] * n + to[j + 2] * c;
-      } else if (tag === Do.Pulse) {
-        const d = pt - ((time * 0.45 + pg * 0.37) % 1);
-        gl = Math.exp(-d * d * 500);
-      } else if (tag === Do.Type) {
-        const p = typed(pg);
-        sv = pt <= p ? 1 : 0.15;
-        const d = pt - p;
-        gl = p < 1 ? Math.exp(-d * d * 3000) : 0;
-      } else if (tag === Do.Fill) {
-        sv = pt <= shown ? 1 : 0.07;
-        const d = pt - shown;
-        gl = shown < 1 ? Math.exp(-d * d * 4000) : 0;
-      } else if (tag === Do.Travel) {
-        const d = pt - ((time * 0.42 + pg * 0.5) % 1);
-        gl = Math.exp(-d * d * 260);
       }
-      glow[i] = gl * s;
-      seen[i] = 1 + (sv - 1) * s;
+      work(sh, i);
+      let gl = gls * s, sv = 1 + (svs - 1) * s;
+      if (s < 1 && old !== cur) (work(shapes[old], i), (gl += gls * (1 - s)), (sv += (svs - 1) * (1 - s))); // the last shape goes on working until the point has left it
+      glow[i] = gl;
+      seen[i] = sv * lit;
       const tx = from[j] + (hx - from[j]) * s, ty = from[j + 1] + (to[j + 1] - from[j + 1]) * s, tz = from[j + 2] + (hz - from[j + 2]) * s;
       target[j] = tx;
       target[j + 1] = ty;
@@ -490,11 +526,27 @@ export function makeHero() {
     }
     geo.attributes.position.needsUpdate = geo.attributes.glow.needsUpdate = geo.attributes.seen.needsUpdate = true;
   };
+  const foot = new THREE.Vector3(), FOOT = shapes[0].p.reduce((a, y, i) => (i % 3 === 1 ? Math.min(a, y) : a), 0);
   const render = (renderer: THREE.WebGLRenderer, rt: THREE.WebGLRenderTarget, map: THREE.Texture) => {
     (words.material as THREE.ShaderMaterial).uniforms.map.value = map;
-    dotU.scale.value = rt.height / 2;
-    renderer.setRenderTarget(rt);
+    // Upside down in the water, about the line under its feet
+    const up = shadeU.amount.value;
+    foot.set(side, lift + FOOT * GROW, 0).project(camera);
+    room.render(renderer, rt, () => {
+      if (!up) return;
+      dotU.flip.value.set(foot.y, 0.8 * up);
+      dotU.scale.value = rt.height / 4 / over.y;
+      shade.visible = words.visible = false;
+      renderer.clearDepth();
+      renderer.render(scene, camera);
+      shade.visible = words.visible = true;
+      dotU.flip.value.set(0, 0);
+    });
+    dotU.scale.value = rt.height / 2 / over.y;
+    renderer.autoClear = false;
+    renderer.clearDepth(); // the points hang in front of the stone
     renderer.render(scene, camera);
+    renderer.autoClear = true;
   };
   // Choose a shape (it holds while chosen), or let them cycle again after a moment
   const focus = (k: number | null) => {
@@ -516,6 +568,19 @@ export function makeHero() {
     target.set(shapes[0].p);
     doneAt = -10;
   };
+  // Back at the top later in the visit: no LOADING, but it builds itself all the same. The points start strewn over the
+  // water and rise into the first shape as the light, the camera and the words come in
+  const rise = () => {
+    if (cur !== LOAD) return;
+    cur = old = 0;
+    for (let i = 0; i < N; i++) {
+      const a = Math.random() * Math.PI * 2, r = 0.6 + 5.4 * Math.sqrt(Math.random());
+      pos.set([Math.cos(a) * r, FOOT - 0.15 * Math.random(), Math.sin(a) * r * 0.7], i * 3);
+    }
+    from.set(pos);
+    target.set(pos);
+    rising = true;
+  };
   // Whether a point of the screen (px, w x h) is on the model: its points' box as the camera sees it (every shape is
   // about the same size), never while it still spells LOADING
   const box = new THREE.Box3(), c = new THREE.Vector3();
@@ -536,5 +601,5 @@ export function makeHero() {
     const b = onScreen(w, h);
     return !!b && x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
   };
-  return { scene, camera, resize, update, render, focus, load, skip, hit, onScreen, current: () => cur };
+  return { scene, camera, room, reach, resize, update, render, focus, load, skip, rise, hit, onScreen, current: () => cur };
 }

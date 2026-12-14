@@ -7,7 +7,7 @@ export const OT = 0.4; // fraction of a tile step used to open or close an end t
 export const SD = 4; // opening slowdown
 export const OV = OT * SD; // viewports the last opening is stretched over
 // The ending, in viewports past S0 (the closing tile fully open), as Fojcik's: About in the shaft, a hard wipe to the
-// cable riser and Skills, the riser rolling as the camera falls, a window opening in it onto a night city, and Contact there.
+// cable riser and Skills, the riser rolling as the camera falls, a window opening in it onto the great fan, and Contact there.
 // Nothing of the ending shows until the closing tile fully covers the screen (S0); the dark comes up over DARK of
 // scroll after it, and About climbs in from the very bottom at half the page's speed, as Contact does.
 export const DARK = 0.6;
@@ -23,7 +23,7 @@ export const WIPE = 1; // viewports of scroll the wipe line takes to cross the s
 // left the top, so some text is always on screen.
 export const SKILLS = ABOUT + 2.3;
 export const TURN = [ABOUT + 2.3, ABOUT + 4] as const; // the tower rolls about the view as the camera falls
-export const OPEN = [ABOUT + 3.4, ABOUT + 4.8] as const; // the window onto the city grows from nothing to the whole screen
+export const OPEN = [ABOUT + 3.4, ABOUT + 4.8] as const; // the window onto the fan grows from nothing to the whole screen
 export const CORRIDOR = ABOUT + 5.6; // Contact rests: the end of the page
 export const STAGES = 3;
 
@@ -71,7 +71,7 @@ export const stageStop = (lay: Layout, k: number) => (k <= 0 ? lay.S0 + ABOUT : 
 export const wipeAt = (lay: Layout, v: number) => clamp((v - lay.S0 - SWITCH + WIPE / 2) / WIPE);
 export const activeIndex = (lay: Layout, v: number) => clamp(Math.ceil(v - 1.5), 0, lay.N - 1);
 export const stageAt = (lay: Layout, v: number) => (v >= lay.S0 + (OPEN[0] + OPEN[1]) / 2 ? 2 : v >= lay.S0 + SWITCH ? 1 : 0);
-// How far the riser has rolled (0..1, eased) and how open the window onto the city is (0..1)
+// How far the riser has rolled (0..1, eased) and how open the window onto the fan is (0..1)
 // (1 at TURN[1]): it eases in, then keeps turning at the same rate, never coming to a stop while the tower is in view
 export const turnAt = (lay: Layout, v: number) => {
   const t = Math.max(0, (v - lay.S0 - TURN[0]) / (TURN[1] - TURN[0]));

@@ -39,7 +39,7 @@ const when = (s: (typeof schools)[number]) => [s.period, s.detail, ...(s.honors 
         <a href="#top" class="me" data-go="0">Jed Lawrence Engbino</a>
         <span class="to">
           <a href="/about">About</a>
-          <a href="#contact" data-stage-go="2">Contact<span class="dot" aria-hidden="true"></span></a>
+          <a href="/contact">Contact<span class="dot" aria-hidden="true"></span></a>
         </span>
       </nav>
 
@@ -143,7 +143,7 @@ const when = (s: (typeof schools)[number]) => [s.period, s.detail, ...(s.honors 
                               <p>
                                 {/* The demo at this passage's moment, full size in a tab of its own, for reading the code and screens */}
                                 {p.video && parts[p.slug]?.[k] && <a href={`${p.video.src}#t=${parts[p.slug][k][0]}`} target="_blank" rel="noreferrer">Full size ↗</a>}
-                                {k < all.length - 1 ? <button type="button" data-next>Next: {k === 0 ? words[p.slug].rest[0].title : k < all.length - 2 ? words[p.slug].rest[k]?.title ?? "What I learned" : "What I learned"}</button> : <a href="#contact" data-stage-go="2">Contact</a>}
+                                {k < all.length - 1 ? <button type="button" data-next>Next: {k === 0 ? words[p.slug].rest[0].title : k < all.length - 2 ? words[p.slug].rest[k]?.title ?? "What I learned" : "What I learned"}</button> : <a href="/contact">Contact</a>}
                               </p>
                             </div>
                           </>

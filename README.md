@@ -20,7 +20,8 @@ The contributions grid under Contact needs a GitHub token in `.env.local` (`GITH
 | Path | What |
 | --- | --- |
 | `src/pages/index.astro` | The home page |
-| `src/pages/about.astro` | The About page |
+| `src/pages/about.astro` | The About page (its film is `src/scripts/about.ts`) |
+| `src/pages/contact.astro` | The Contact page (its theatre is `src/scripts/house.ts`) |
 | `src/pages/projects/[slug].astro` | Each project as a plain page |
 | `src/info/projects.ts` | Project write-ups. Each has its own link, `/#projects/<slug>` |
 | `src/info/education.ts` | Schools and coursework |
@@ -30,9 +31,9 @@ The contributions grid under Contact needs a GitHub token in `.env.local` (`GITH
 | `src/scripts/hero.ts` | The point sculpture on the first screen |
 | `src/scripts/helix.ts` | The drum's tiles and the fish-eye lens |
 | `src/scripts/rooms.ts` | The room behind each project's tile |
-| `src/scripts/ending.ts` | The ending: the concrete shaft, the cable riser and the night city |
+| `src/scripts/ending.ts` | The ending: the concrete shaft, the cable riser and the great fan (`fan.ts`) |
 | `src/github.ts` | Contributions, fetched while building |
 
 ## Deploy
 
-Pushing to `master` builds the site and publishes it to GitHub Pages. It also rebuilds every day, so the contributions stay current.
+Pushing to `master` builds the site and publishes it to GitHub Pages. Vercel builds every push too. It also rebuilds every day, so the contributions stay current.

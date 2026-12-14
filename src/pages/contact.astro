@@ -1,0 +1,38 @@
+---
+// Contact, a page of its own for the header's button: one screen, the words on the stage of a theatre that builds itself
+// and that the pointer breaks to pieces, which find their way back (scripts/house.ts). The film and the other pages still end on Contact too.
+import Page from "../layouts/Page.astro";
+---
+
+<Page contact title="Contact, Jed Lawrence Engbino" description="Reach Jed Lawrence Engbino by email, LinkedIn or GitHub, or open the resume.">
+  <Fragment slot="before">
+    {/* Decided before the page is first drawn: without WebGL 2 the theatre is left out and the words stand on black */}
+    <script is:inline>if (window.WebGL2RenderingContext) document.documentElement.classList.add("figs");</script>
+    <canvas class="house" aria-hidden="true"></canvas>
+  </Fragment>
+</Page>
+
+<script>
+  const root = document.documentElement;
+  if (root.classList.contains("figs"))
+    import("../scripts/house")
+      .then(({ makeHouse }) => { const house = makeHouse(document.querySelector<HTMLCanvasElement>(".house")!); root.classList.add("rolling"); if (import.meta.env.DEV) Object.assign(window, { house }); })
+      .catch((e) => { root.classList.remove("figs", "rolling"); if (import.meta.env.DEV) console.error(e); }); // no theatre: the words alone
+</script>
+
+<style is:global>
+  .house { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+  html:not(.figs) .house { display: none; }
+  .only { display: grid; place-content: center; width: 100%; min-height: 100svh; padding: 96px var(--edge) 48px; }
+  .only .foot { margin: 0; padding: 0; }
+  /* The words come up in turn as the curtain parts */
+  .figs .only .foot > * { opacity: 0; }
+  .figs.rolling .only .foot > * { animation: word-in 0.9s var(--ease) both; animation-delay: calc(2.1s + var(--i, 0) * 90ms); }
+  .only .foot > :nth-child(2) { --i: 1; }
+  .only .foot > :nth-child(3) { --i: 2; }
+  .only .foot > :nth-child(4) { --i: 3; }
+  .only .foot > :nth-child(5) { --i: 4; }
+  .only .foot > :nth-child(6) { --i: 5; }
+  @keyframes word-in { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .figs .only .foot > * { animation: none !important; opacity: 1; } }
+</style>
