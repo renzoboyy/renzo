@@ -87,8 +87,16 @@ export async function start() {
   const res = new THREE.Vector2(1, 1);
   // The hero's wire grid and the rooms' edges are smoothed as they are drawn. The hero's picture also keeps smaller copies,
   // so the grid does not shimmer once its tile shrinks.
+  const tileTex = { samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 };
+  // The hero once it is a tile in the drum: drawn about as wide and as high as it is shown (`small` of the screen), a
+  // third of the work, so it can be drawn every frame. Drawn every other frame instead, the frames came unevenly and some were late.
+  const heroTile = new THREE.WebGLRenderTarget(1, 1, tileTex);
+  const small = new THREE.Vector2(1, 1);
+  // Past HELD tiles on, only a corner of it is left on its way out: it keeps the last picture drawn (`kept`: it has one)
+  const HELD = 1.4;
+  let kept = false, held = false;
   const rooms: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget, THREE.WebGLRenderTarget] = [
-    new THREE.WebGLRenderTarget(1, 1, { samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 }), new THREE.WebGLRenderTarget(1, 1, { samples: 4 }), new THREE.WebGLRenderTarget(1, 1),
+    new THREE.WebGLRenderTarget(1, 1, tileTex), new THREE.WebGLRenderTarget(1, 1, { samples: 4 }), new THREE.WebGLRenderTarget(1, 1),
   ];
   const kinds: ("hero" | "project" | "last")[] = ["hero", ...projects.map(() => "project" as const), "last"];
   const { helix, tiles } = buildHelix(lay, kinds, res, rooms, [undefined, ...projects.map((p) => p.slug), undefined]);
@@ -175,6 +183,8 @@ export async function start() {
   const media = projects.map((p, i) => {
     const t = tiles[i + 1];
     let video: HTMLVideoElement | null = null, framed = false;
+    // Made now, as the first one on a page holds it up for a frame or two; it downloads nothing until it is woken
+    const player = p.video && !still ? Object.assign(document.createElement("video"), { muted: true, loop: true, playsInline: true, preload: "none", src: p.video.src }) : null;
     if (p.video) {
       loader.load(p.video.poster, (tex) => {
         if (!framed) setCover(t, tex, Q / H);
@@ -193,8 +203,9 @@ export async function start() {
     };
     // Nothing is downloaded until the tile is about to show
     const wake = () => {
-      if (video || !p.video || still) return;
-      video = Object.assign(document.createElement("video"), { muted: true, loop: true, playsInline: true, preload: "auto", src: p.video.src });
+      if (video || !player) return;
+      video = player;
+      video.preload = "auto";
       video.currentTime = drumFrom[p.slug] ?? 0;
       const v = video;
       video.addEventListener("playing", () => ("requestVideoFrameCallback" in HTMLVideoElement.prototype ? v.requestVideoFrameCallback(toVideo) : v.readyState >= 2 && toVideo()), { once: true });
@@ -326,7 +337,7 @@ export async function start() {
   // None on a phone: it would pull against the flick's own run-out (Fojcik's has none there either)
   const settle = () => (phone ? snap?.stop() : snap?.start());
   // The hero's picture: bare (wall, name) while the page's own words are over it, full once it moves
-  let cards: { bare: THREE.CanvasTexture; full: THREE.CanvasTexture } | null = null, heroWords: THREE.Texture | null = null;
+  let cards: { bare: THREE.CanvasTexture; full: THREE.CanvasTexture } | null = null, heroWords: THREE.Texture | null = null, heroRoom = rooms[0];
 
   // The hero's words as they are laid out on screen, on clear, to lay over the hero's scene: my name alone while the
   // page's own words are over it, and (`full`) every word and button of the intro where the page put it, once the
@@ -365,8 +376,10 @@ export async function start() {
       for (const el of intro.querySelectorAll(".meta, .statement, .role, .cv, .open")) words(el);
     }
     const tex = new THREE.CanvasTexture(c);
-    tex.generateMipmaps = false; // it is drawn at its own size
-    tex.minFilter = THREE.LinearFilter;
+    // The bare one is drawn at its own size; the full one shrinks with the tile, flatter than it is narrow on a phone
+    tex.generateMipmaps = full;
+    if (full) tex.anisotropy = 4;
+    else tex.minFilter = THREE.LinearFilter;
     renderer.initTexture(tex); // both cards go up now, not on the frame that swaps them
     return tex;
   }
@@ -374,9 +387,6 @@ export async function start() {
   // Adaptive resolution. The scene is bound by how many pixels it fills, so the pixel ratio it is drawn at follows what
   // the device can do (governor.ts).
   let governor = makeGovernor(1), drawnAt = 1;
-  // As a tile in the drum the hero moves its points on one frame and is drawn on the next, so it costs half; open, both
-  const enum Turn { Fresh, Both, Move, Draw }
-  let heroTurn: Turn = Turn.Fresh;
   function setPixels(r: number) {
     const bw = Math.round(vw * r), bh = Math.round(vh * r);
     drawnAt = r;
@@ -385,8 +395,9 @@ export async function start() {
       renderer.setSize(vw, vh, false);
       for (const t of [drawn, rooms[0], rooms[1]]) t.setSize(bw, bh);
       res.set(bw, bh);
-      heroTurn = Turn.Fresh; // its picture went with the old size
     }
+    heroTile.setSize(Math.ceil(bw * small.x), Math.ceil(bh * small.y));
+    kept = false;
     ending.size(vw, vh, r, phone, [rooms[2]]);
   }
   const late = makeLateness(renderer);
@@ -485,6 +496,11 @@ export async function start() {
     helix.rotation.y = 0;
     helix.position.y = 0;
     helix.updateMatrixWorld(true);
+    // Its size at the front of the drum, where it is largest, and the lens's pull on it
+    const [tx0, ty0, tx1, ty1] = boundsOf(quadOf(hero));
+    small.set(Math.min(1, (1.17 * (tx1 - tx0)) / vw), Math.min(1, (1.17 * (ty1 - ty0)) / vh));
+    heroTile.setSize(Math.ceil(res.x * small.x), Math.ceil(res.y * small.y));
+    kept = false;
     moveTile(hero, camera, 1, 0, { boundary: true, instant: true });
     hero.portal.updateMatrixWorld(true);
     const [hx0, hy0, hx1, hy1] = boundsOf(quadOf(hero, hero.portal));
@@ -513,6 +529,8 @@ export async function start() {
     if (clock.textContent === printed || !cards) return;
     printed = clock.textContent;
     await Promise.allSettled(intro.getAnimations({ subtree: true }).map((a) => a.finished));
+    // Printing it holds a frame up, so not while the page is moving
+    for (let y = -1; y !== scrollTop(); ) (y = scrollTop()), await new Promise((r) => setTimeout(r, 200));
     cards.full.dispose();
     cards.full = heroCard(true);
   }).observe(clock, { childList: true });
@@ -953,7 +971,8 @@ export async function start() {
     world.light.value = 1 - 0.75 * dark;
     // The hero's picture is its scene, with the bare words under the page's own and the full ones once the tile moves
     heroWords = open0 < 0.999 ? cards!.full : cards!.bare;
-    hero.coverOwn.map.value = hero.portalOwn.card.value = rooms[0].texture;
+    heroRoom = open0 > 0 ? rooms[0] : heroTile;
+    hero.coverOwn.map.value = hero.portalOwn.card.value = heroRoom.texture;
     const rest = open0 >= 0.999;
     rest ? heroScene.reach(1, 1) : heroScene.reach(heroFit.x, heroFit.y);
     for (const own of [hero.coverOwn, hero.portalOwn]) rest ? own.fit.value.copy(heroFit) : own.fit.value.set(1, 1);
@@ -975,9 +994,8 @@ export async function start() {
     // The hero's points move only while its tile is on screen
     const full = route === null && !still && open0 > 0.999;
     if (full !== guarded) wrapper[(guarded = full) ? "addEventListener" : "removeEventListener"]("touchmove", keepSideways as EventListener, { passive: false });
-    heroTurn = !hero.seen ? Turn.Fresh : heroTurn === Turn.Fresh || open0 > 0 || jump ? Turn.Both : heroTurn === Turn.Move ? Turn.Draw : Turn.Move;
-    if (hero.seen) heroTime += dt;
-    if (hero.seen && heroTurn !== Turn.Draw) heroScene.update(heroTime, v, hx, hy, pointer.on && route === null && open0 > 0.999, still);
+    held = kept && f > HELD;
+    if (hero.seen && !held) heroScene.update((heroTime += dt), v, hx, hy, pointer.on && route === null && open0 > 0.999, still);
 
     // Rooms behind the open portals: layout of the video. The pointer does nothing to it.
     let projEntry = 0;
@@ -1236,7 +1254,10 @@ export async function start() {
   function draw() {
     // The hero's scene, while its tile is anywhere on screen. Its smaller copies are only for the tile in the drum.
     rooms[0].texture.mipmapsAutoUpdate = tiles[0].open < 0.999;
-    if (tiles[0].seen && heroWords && heroTurn !== Turn.Move) heroScene.render(renderer, rooms[0], heroWords);
+    if (tiles[0].seen && heroWords && !held) {
+      heroScene.render(renderer, heroRoom, heroWords);
+      kept = heroRoom === heroTile;
+    }
     // Each open portal's room, drawn into its own target, only where the portal shows. The hero carries its scene instead.
     for (const t of tiles) {
       if (!t.portal.visible || !t.seen || t.kind === "hero") continue;

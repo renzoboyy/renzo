@@ -302,6 +302,7 @@ export function makeHero() {
     scale: { value: 450 }, // half the target's height in pixels, set as it is drawn
     focus: { value: 12 }, // the sharp distance, set on resize
     light: { value: new THREE.Vector3(1, 0.5, 0.4).normalize() },
+    squash: { value: new THREE.Vector2(1, 1) }, // how much narrower and flatter than its square a point is drawn (see render)
     flip: { value: new THREE.Vector2(0, 0) }, // in the water: the line it is upside down about (clip y), and how bright; 0 for the points themselves
   };
   const points = new THREE.Points(
@@ -330,8 +331,8 @@ export function makeHero() {
           }
         }`,
       fragmentShader: `
-        uniform sampler2D map; varying float vB;
-        void main() { gl_FragColor = vec4(vec3(1.0), texture2D(map, gl_PointCoord).a * vB); }`,
+        uniform sampler2D map; uniform vec2 squash; varying float vB;
+        void main() { gl_FragColor = vec4(vec3(1.0), texture2D(map, (gl_PointCoord - 0.5) * squash + 0.5).a * vB); }`,
     }),
   );
   points.frustumCulled = false;
@@ -486,7 +487,7 @@ export function makeHero() {
 
   // time in seconds; v how far the page has scrolled (viewports), which the camera goes forward and rolls with; px, py the pointer from -1 to 1 and on whether there is one; still holds everything at rest
   const update = (time: number, v: number, px: number, py: number, on: boolean, still: boolean) => {
-    const dt = started ? Math.min(0.1, Math.max(0, time - last)) : 0; // in the drum it moves every other frame
+    const dt = started ? Math.min(0.05, Math.max(0, time - last)) : 0;
     last = time;
     if (!started) (started = true), (since = time);
     if (rising) (rising = false), (since = doneAt = time);
@@ -560,20 +561,24 @@ export function makeHero() {
   const foot = new THREE.Vector3(), FOOT = shapes[0].p.reduce((a, y, i) => (i % 3 === 1 ? Math.min(a, y) : a), 0);
   const render = (renderer: THREE.WebGLRenderer, rt: THREE.WebGLRenderTarget, map: THREE.Texture) => {
     (words.material as THREE.ShaderMaterial).uniforms.map.value = map;
+    // A picture of other proportions than the screen's (the drum's, flat on a phone) is stretched back as it is shown, so
+    // its points are drawn squashed to match: a point's square takes the longer side
+    const wide = rt.width / full.w / (rt.height / full.h), side1 = Math.max(1, wide);
+    dotU.squash.value.set(side1 / wide, side1);
     // Upside down in the water, about the line under its feet
     const up = shadeU.amount.value;
     foot.set(side, lift + FOOT * GROW, 0).project(camera);
     room.render(renderer, rt, () => {
       if (!up) return;
       dotU.flip.value.set(foot.y, 0.8 * up);
-      dotU.scale.value = rt.height / 4 / over.y;
+      dotU.scale.value = (rt.height / 4 / over.y) * side1;
       shade.visible = words.visible = false;
       renderer.clearDepth();
       renderer.render(scene, camera);
       shade.visible = words.visible = true;
       dotU.flip.value.set(0, 0);
     });
-    dotU.scale.value = rt.height / 2 / over.y;
+    dotU.scale.value = (rt.height / 2 / over.y) * side1;
     renderer.autoClear = false;
     renderer.clearDepth(); // the points hang in front of the stone
     renderer.render(scene, camera);
