@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { FOV } from "./helix";
-import { makeGovernor } from "./governor";
+import { makeGovernor, makeLateness } from "./governor";
 import { roomTime, signal, themeRoom, uploadOne } from "./rooms";
 import * as S from "./shaders";
 
@@ -160,7 +160,7 @@ export function makeWalk(root: HTMLElement, slug: string, lost: () => void, film
 
   const pointer = { x: 0, y: 0 }, look = { x: 0, y: 0 };
   const onPointer = (e: PointerEvent) => e.pointerType !== "touch" && ((pointer.x = e.clientX / vw - 0.5), (pointer.y = e.clientY / vh - 0.5));
-  let live = true, raf = 0, last = 0, time = 0, late = false, wasY = -1;
+  let live = true, raf = 0, last = 0, time = 0, wasY = -1;
   let clock = 0, v = 0, cam = REST, ajar = 0; // seconds since the door moved; the scroll in screens, damped; the camera; the door
   // Leaving: seconds gone, where from, and how far the door was open
   let leaving: { t: number; z: number; ajar: number; done: () => void } | null = null;
@@ -220,11 +220,7 @@ export function makeWalk(root: HTMLElement, slug: string, lost: () => void, film
     renderer.setRenderTarget(null);
     renderer.render(out, camera);
   }
-  // Was this frame still being drawn 15 ms after it began?
-  function timeDraw(began: number) {
-    const gl = renderer.getContext() as WebGL2RenderingContext, sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-    if (sync) setTimeout(() => ((late = gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED), gl.deleteSync(sync)), Math.max(0, 15 - (performance.now() - began)));
-  }
+  const late = makeLateness(renderer);
   function frame(now: number) {
     raf = requestAnimationFrame(frame);
     const ms = now - last, began = performance.now(), y = root.scrollTop;
@@ -232,9 +228,8 @@ export function makeWalk(root: HTMLElement, slug: string, lost: () => void, film
     draw(Math.min(ms, 50) / 1000);
     if (!live) return;
     if (y === wasY && !leaving && clock > ENTER && !answer?.busy()) {
-      if (ms > 18.2) timeDraw(began);
-      const r = governor.frame(ms, late);
-      late = false;
+      if (ms > 18.2) late.time(began);
+      const r = governor.frame(ms, late.take());
       if (r !== ratio) pixels(r);
     } else governor.reset();
     wasY = y;

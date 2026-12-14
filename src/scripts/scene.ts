@@ -10,7 +10,7 @@ import { writeUp, parts, drumFrom } from "../words";
 import { roomTime, uploadOne, signal } from "./rooms";
 import { FOV, H, Q, buildHelix, holdShadow, homography, moveTile, placeTiles, syncRoom, tileScale, type Tile } from "./helix";
 import { ROLL, TRAVEL_PER_VIEWPORT, cut, makeEnding, makeHall } from "./ending";
-import { makeGovernor, selfCheck as governorCheck } from "./governor";
+import { makeGovernor, makeLateness, selfCheck as governorCheck } from "./governor";
 import { world, type PaneUniforms } from "./portal";
 import { makeHero } from "./hero";
 import type { Story } from "./story";
@@ -385,24 +385,15 @@ export async function start() {
     }
     ending.size(vw, vh, r, phone, [rooms[2]]);
   }
-  let late = false, restedAt = -1;
+  const late = makeLateness(renderer);
+  let restedAt = -1;
   // Only while the page stands still with no project open or closing, so the picture never changes size in a move
   function adapt(ms: number) {
     const y = scrollTop(), moving = y !== restedAt;
     restedAt = y;
     if (moving || route !== null || !root.classList.contains("loaded") || tiles.some((t) => t.kind === "project" && t.portal.visible)) return void governor.reset();
-    const r = governor.frame(ms, late);
-    late = false;
+    const r = governor.frame(ms, late.take());
     if (r !== drawnAt) setPixels(r);
-  }
-  // Was this frame still being drawn 15 ms after it began? Asked only of frames that came slowly.
-  function timeDraw(began: number) {
-    const gl = renderer.getContext() as WebGL2RenderingContext, sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-    if (!sync) return;
-    setTimeout(() => {
-      late = gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED;
-      gl.deleteSync(sync);
-    }, Math.max(0, 15 - (performance.now() - began)));
   }
 
   // Before the first scroll, every shader is compiled, then every scene drawn once with all of it showing, into the target
@@ -729,7 +720,15 @@ export async function start() {
   const HERO_DARK_ON = 0.94, HERO_DARK_OFF = 0.92;
   // Focus: into the panel when a project opens, back to the opener when it closes
   let focusPanel = false, opener: HTMLElement | null = null, restore: HTMLElement | null = null, restoreBy = 0;
-  // The real pointer, in pixels; `on` only for a mouse or pen that is over the page
+  // The real pointer, in pixels; `on` while it is over the page, or a finger is moving on it without scrolling it
+  // On the hero, a finger that sets out sideways stays the pointer whichever way it then goes. Listened for only while the
+  // hero fills the screen, as the browser has to wait on it before it may scroll.
+  let touchX = 0, touchFrom = 0, touchDone = false, sideways: boolean | null = null, guarded = false;
+  const keepSideways = (e: TouchEvent) => {
+    const dx = Math.abs(e.touches[0].clientX - touchX), dy = Math.abs(e.touches[0].clientY - touchFrom);
+    if (sideways === null && Math.max(dx, dy) > 4) sideways = dx > dy;
+    if (sideways && e.touches.length === 1 && e.cancelable) e.preventDefault();
+  };
   const pointer = { px: 0, py: 0, on: false, vx: 0, vy: 0, lx: 0, ly: 0, fresh: true };
   // Where a point drawn at (x, y) px shows through the film's barrel lens, so the labels sit on the tiles as seen
   const warp = (p: number[]) => {
@@ -965,6 +964,8 @@ export async function start() {
     if (Math.abs(lay.L - f) > 1 && hides(tiles[lay.L - 1], lastT)) lastT.seen = null;
     hall.wall.visible = !filling;
     // The hero's points move only while its tile is on screen
+    const full = route === null && !still && open0 > 0.999;
+    if (full !== guarded) wrapper[(guarded = full) ? "addEventListener" : "removeEventListener"]("touchmove", keepSideways as EventListener, { passive: false });
     if (hero.seen) heroScene.update((heroTime += dt), v, hx, hy, pointer.on && route === null && open0 > 0.999, still);
 
     // Rooms behind the open portals: layout of the video. The pointer does nothing to it.
@@ -1086,14 +1087,14 @@ export async function start() {
     film.wave.value = time;
     // The pointer stirs the air while the hero fills the screen; it dies away before the hero moves
     const stir = smooth(0.965, 0.995, open0) * (route === null ? 1 : 0);
-    flowStep(jump ? 0 : dt, pointer.on && !jump && !phone && stir > 0.5);
+    flowStep(jump ? 0 : dt, pointer.on && !jump && stir > 0.5);
     film.push.value = stir;
 
-    // An open project's room orbits a little toward the pointer (a mouse or pen only, and not with reduced motion),
+    // An open project's room orbits a little toward the pointer (not with reduced motion),
     // damped, and its panel turns with it in a matching perspective
     const kt = jump ? 1 : 1 - Math.exp(-dt * 4);
-    tilt.x += ((open && pointer.on && !phone && !walking ? -lookX * 0.1 : 0) - tilt.x) * kt;
-    tilt.y += ((open && pointer.on && !phone && !walking ? -lookY * 0.1 : 0) - tilt.y) * kt;
+    tilt.x += ((open && pointer.on && !walking ? -lookX * 0.1 : 0) - tilt.x) * kt;
+    tilt.y += ((open && pointer.on && !walking ? -lookY * 0.1 : 0) - tilt.y) * kt;
     for (const t of tiles) if (t.kind === "project") t.room.content.rotation.set(t === open ? tilt.y : 0, t === open ? tilt.x : 0, 0);
     panels.forEach((p, i) => (p.style.transform = route === i && (Math.abs(tilt.x) > 1e-4 || Math.abs(tilt.y) > 1e-4) ? `rotateX(${(-tilt.y).toFixed(5)}rad) rotateY(${tilt.x.toFixed(5)}rad)` : ""));
 
@@ -1257,17 +1258,17 @@ export async function start() {
     const began = performance.now();
     step(dt);
     draw();
-    if (ms > 25) timeDraw(began);
+    if (ms > 25) late.time(began);
   }
 
   /* ── Pointing, keys and opening ── */
 
-  // A normal pointer, never a drawn one. Touch does not stir or push.
+  // A normal pointer, never a drawn one. A finger is one too, until the browser takes it to scroll (pointerleave then).
   addEventListener("pointermove", (e) => {
     pointer.px = e.clientX;
     pointer.py = e.clientY;
     const was = pointer.on;
-    pointer.on = e.pointerType !== "touch" && !still;
+    pointer.on = !still;
     if (pointer.on && !was) pointer.fresh = true;
   }, { passive: true });
   root.addEventListener("pointerleave", () => (pointer.on = false));
@@ -1373,8 +1374,7 @@ export async function start() {
   });
   wrapper.addEventListener("pointermove", (e) => (wrapper.style.cursor = e.pointerType === "mouse" && (onModel(e) || onDemo(e.clientX, e.clientY)) ? "pointer" : ""));
   // Touch: the same quarter of a screen, as a swipe
-  let touchFrom = 0, touchDone = false;
-  wrapper.addEventListener("touchstart", (e) => ((touchFrom = e.touches[0].clientY), (touchDone = false)), { passive: true });
+  wrapper.addEventListener("touchstart", (e) => ((touchX = e.touches[0].clientX), (touchFrom = e.touches[0].clientY), (touchDone = false), (sideways = null)), { passive: true });
   wrapper.addEventListener(
     "touchmove",
     (e) => {

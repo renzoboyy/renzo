@@ -15,6 +15,7 @@
   color-scheme: light;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
+html, body, .page-scroll { touch-action: pan-y pinch-zoom; } /* a double tap is two taps, not a zoom; a finger going sideways is the pointer */
 html, body { height: 100%; overflow: hidden; background: #000; } /* black past the edges too, behind a phone's own bars */
 html { scrollbar-color: #555 transparent; -webkit-tap-highlight-color: transparent; }
 body { font: 400 16px/1.6 "Host Grotesk", system-ui, sans-serif; color: var(--fg); -webkit-font-smoothing: antialiased; }

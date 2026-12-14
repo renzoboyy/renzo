@@ -12,6 +12,7 @@ import { makeArchive } from "./archive";
 import { makeWorks, makeSite, makeDesks } from "./grounds";
 import { ROLL } from "./ending";
 import { FILM_V } from "./shaders";
+import { makeGovernor, makeLateness } from "./governor";
 
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const TAU = Math.PI * 2;
@@ -224,7 +225,8 @@ export function makeAbout(canvas: HTMLCanvasElement) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
   THREE.ColorManagement.enabled = false; // as the film's
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
-  const ratio = Math.min(devicePixelRatio || 1, 1.5);
+  let ratio = Math.min(devicePixelRatio || 1, 1.5);
+  const governor = makeGovernor(ratio), late = makeLateness(renderer); // as sharp as the device can draw it (governor.ts)
   renderer.setPixelRatio(ratio);
   let vw = 0, vh = 0, seen = 0 /* the height left between a phone's bars */, phone = false, lean = 0, tilt = 0;
   let came = scrollY > innerHeight / 2 ? 9 : 0; // seconds since the film began; arriving further down it is already under way
@@ -480,12 +482,23 @@ export function makeAbout(canvas: HTMLCanvasElement) {
       el.style.transform = `translate(${o.x + qx * depth}px, ${o.y - (y * d - qz * e) * depth}px)`;
     });
   }
-  let last = 0;
+  let last = 0, restedAt = -1;
   const loop = (now: number) => {
     requestAnimationFrame(loop);
     lenis?.raf(now);
-    draw(Math.min(0.05, (now - last) / 1000));
+    const ms = now - last, began = performance.now();
     last = now;
+    // Only while the page stands still and the opening is over, so the picture never changes size in a move
+    if (scrollY === restedAt && came > 4) {
+      const r = governor.frame(ms, late.take());
+      if (r !== ratio) {
+        renderer.setPixelRatio((u.ratio.value = ratio = r));
+        for (const rt of targets) rt.setSize(Math.round(vw * r), Math.round(vh * r));
+      }
+    } else governor.reset();
+    restedAt = scrollY;
+    draw(Math.min(0.05, ms / 1000));
+    if (ms > 25) late.time(began);
   };
 
   size();
@@ -495,7 +508,7 @@ export function makeAbout(canvas: HTMLCanvasElement) {
   for (const [s, c] of [[archive.scene, archive.camera], [works.scene, works.camera], [site.scene, site.camera], [desks.scene, desks.camera]] as [THREE.Scene, THREE.Camera][]) renderer.compileAsync(s, c).catch(() => {});
   if (still) addEventListener("scroll", () => draw(0), { passive: true });
   else {
-    addEventListener("pointermove", (e) => e.pointerType !== "touch" && Object.assign(mouse, { x: e.clientX, y: e.clientY, on: 1 }));
+    addEventListener("pointermove", (e) => Object.assign(mouse, { x: e.clientX, y: e.clientY, on: 1 }));
     root.addEventListener("pointerleave", () => (mouse.on = 0));
     requestAnimationFrame(loop);
   }

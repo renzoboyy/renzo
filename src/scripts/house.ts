@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { TessellateModifier } from "three/examples/jsm/modifiers/TessellateModifier.js";
 import { concrete } from "./ending";
+import { makeGovernor, makeLateness } from "./governor";
 
 // Contact's room: the building's theatre, seen from the seats, with the words on its stage. It puts itself together out of
 // pieces in the dark: the walls close up, the balconies' lamps come on from the back of the house to the front, the rows
@@ -16,7 +17,9 @@ export function makeHouse(canvas: HTMLCanvasElement) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   THREE.ColorManagement.enabled = false; // as the film's
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+  const most = Math.min(devicePixelRatio || 1, 1.5), governor = makeGovernor(most), late = makeLateness(renderer); // as sharp as the device can draw it (governor.ts)
+  let ratio = most;
+  renderer.setPixelRatio(ratio);
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(45, 1, 0.1, 80);
   scene.background = new THREE.Color(0);
@@ -194,6 +197,8 @@ export function makeHouse(canvas: HTMLCanvasElement) {
   let w = 0, h = 0;
   const size = () => {
     const vw = canvas.clientWidth, vh = canvas.clientHeight; // lvh: a phone's bars come and go without a change
+    // With nothing to scroll a finger breaks the room whichever way it goes
+    document.documentElement.style.touchAction = document.body.style.touchAction = document.documentElement.scrollHeight <= innerHeight ? "pinch-zoom" : "";
     if (vw === w && vh === h) return;
     (w = vw), (h = vh);
     renderer.setSize(vw, vh, false);
@@ -255,8 +260,14 @@ export function makeHouse(canvas: HTMLCanvasElement) {
     let last = performance.now();
     const loop = (now: number) => {
       requestAnimationFrame(loop);
-      draw(Math.min(0.05, Math.max(0, (now - last) / 1000)));
+      const ms = now - last, began = performance.now();
       last = now;
+      if (u.t.value > 4.5) { // once the curtain has parted
+        const r = governor.frame(ms, late.take());
+        if (r !== ratio) renderer.setPixelRatio((ratio = r)), renderer.getDrawingBufferSize(u.view.value);
+      }
+      draw(Math.min(0.05, Math.max(0, ms / 1000)));
+      if (ms > 25) late.time(began);
     };
     requestAnimationFrame(loop);
   }

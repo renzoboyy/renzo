@@ -28,6 +28,22 @@ export function makeGovernor(max: number, start = max) {
   return { frame, reset };
 }
 
+// Was a frame still being drawn 15 ms after it began? `time` asks it of one frame, `take` gives the answer once.
+export function makeLateness(renderer: { getContext(): WebGLRenderingContext | WebGL2RenderingContext }) {
+  let late = false;
+  return {
+    time(began: number) {
+      const gl = renderer.getContext() as WebGL2RenderingContext, sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      if (!sync) return;
+      setTimeout(() => {
+        late = gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED;
+        gl.deleteSync(sync);
+      }, Math.max(0, 15 - (performance.now() - began)));
+    },
+    take: () => [late, (late = false)][0],
+  };
+}
+
 export function selfCheck() {
   const run = (g: ReturnType<typeof makeGovernor>, ms: (k: number) => number, late = false) => {
     let r = 0;
