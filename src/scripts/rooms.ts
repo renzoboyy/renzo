@@ -5,6 +5,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 // Each project's room, built from code and dressed in photo-scanned materials (Poly Haven, CC0, in public/textures at
 // 512 px: colour, bump and roughness), behind its demo: the demo hangs at z 0, the floor is at y -2.1, and the room
 // goes back into its own fog. The film finish greys everything.
+//   bantay:   a bank vault, tall walls of deposit boxes either side of a round steel doorway, a sealed door at the far end
 //   revora:   a dark server room, racks down both sides of an aisle, their status lights blinking
 //   barangay: a damp night street, brick and concrete fronts with a few lit windows, one street light at the side
 //   verifai:  library stacks at night, an aisle between tall shelves of books under a few low lamps
@@ -511,7 +512,124 @@ function library(walk = false): Theme {
   };
 }
 
-const builders: Record<string, (walk?: boolean) => Theme> = { revora: serverRoom, barangay: street, verifai: library };
+/* ── Bantay: a bank vault, taller and wider than Revora's aisle: walls of deposit boxes, the demo hanging before a round
+   steel doorway, and at the end of the passage behind it a sealed door ── */
+
+// The fronts of a block of deposit boxes, each with its number, two keyholes and a hinge
+function boxFronts(cols: number, rows: number) {
+  const W = 128, H = 80;
+  const paint = (x: CanvasRenderingContext2D, bump: boolean) => {
+    const r = rng(12);
+    x.textAlign = "center";
+    x.font = "600 17px sans-serif";
+    for (let j = 0; j < rows; j++)
+      for (let i = 0; i < cols; i++) {
+        const X = i * W, Y = j * H, g = 120 + r() * 50;
+        x.fillStyle = bump ? "#888" : `rgb(${g},${g},${g})`;
+        x.fillRect(X, Y, W, H);
+        x.strokeStyle = bump ? "#444" : "#4a4a4a";
+        x.lineWidth = 2;
+        x.strokeRect(X + 9, Y + 9, W - 18, H - 18);
+        x.fillStyle = bump ? "#ccc" : "#d8d8d8";
+        x.fillRect(X + 40, Y + 16, 48, 21); // the number's plate
+        for (const k of [46, 82]) {
+          x.fillStyle = bump ? "#fff" : "#e2e2e2";
+          x.beginPath();
+          x.arc(X + k, Y + 54, 9, 0, 7);
+          x.fill();
+          x.fillStyle = "#000";
+          x.fillRect(X + k - 1.5, Y + 48, 3, 12); // the keyhole
+        }
+        x.fillStyle = bump ? "#eee" : "#3a3a3a";
+        x.fillRect(X + 3, Y + 20, 5, H - 40);
+        if (!bump) {
+          x.fillStyle = "#1a1a1a";
+          x.fillText(String(101 + j * cols + i), X + 64, Y + 33);
+        }
+      }
+  };
+  return { map: canvasTex(cols * W, rows * H, (x) => paint(x, false)), bump: canvasTex(cols * W, rows * H, (x) => paint(x, true)) };
+}
+
+function vault(): Theme {
+  const FOG = 0.045, X = 3.1, BW = 0.44, BH = 0.275, COLS = 8, ROWS = 20, BACK = 4, use: Start[] = [];
+  const LEN = BACK * COLS * BW, Z0 = 0.9, HT = ROWS * BH, ceilY = FLOOR + HT, end = Z0 - LEN;
+  const RING = -1.7, R = 2.25, midY = FLOOR + R + 0.05; // the doorway: how far back, its opening, its middle
+  const steel = photo("metal_plate_02", use, { rough: 0.55, metal: 0.45, tint: 0.75 });
+  const plate = photo("metal_plate_02", use, { rough: 0.6, metal: 0.12, tint: 0.9 }); // the doorway and the door, bright enough to read
+  plate.color.setRGB(0.76, 0.87, 1); // takes the rust out of the scan
+  const concrete = photo("concrete_floor_worn_001", use, { tint: 0.4, rough: 0.5 });
+  // One block of boxes facing +z, each front a rounded slab with its own cell of the painted sheet, some a little proud
+  const r = rng(5), fronts: THREE.BufferGeometry[] = [];
+  for (let j = 0; j < ROWS; j++)
+    for (let i = 0; i < COLS; i++) {
+      const g = new RoundedBoxGeometry(BW - 0.016, BH - 0.016, 0.06, 1, 0.012), p = g.attributes.position, uv = g.attributes.uv;
+      for (let k = 0; k < p.count; k++) uv.setXY(k, (i + 0.5 + p.getX(k) / BW) / COLS, 1 - (j + 0.5 - p.getY(k) / BH) / ROWS);
+      fronts.push(g.translate((i + 0.5) * BW, HT - (j + 0.5) * BH, r() < 0.12 ? 0.025 : 0));
+    }
+  const sheet = boxFronts(COLS, ROWS);
+  const block = mergeGeometries(fronts)!;
+  fronts.forEach((g) => g.dispose());
+  const boxes = new THREE.InstancedMesh(block, new THREE.MeshStandardMaterial({ map: sheet.map, bumpMap: sheet.bump, bumpScale: 2, roughness: 0.42, metalness: 0.4 }), 2 * BACK);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+  for (const s of [-1, 1])
+    for (let b = 0; b < BACK; b++) {
+      q.setFromAxisAngle(up, (-s * Math.PI) / 2);
+      // The left wall's blocks run away from the camera, the right wall's toward it
+      boxes.setMatrixAt((s < 0 ? 0 : BACK) + b, m.compose(new THREE.Vector3(s * X, FLOOR, Z0 - (b + (s < 0 ? 0 : 1)) * COLS * BW), q, one));
+    }
+  boxes.castShadow = boxes.receiveShadow = true;
+  // What stands behind the boxes and shows as the dark gaps between them, the floor, the ceiling
+  const shell = mesh([-1, 1].map((s) => rbox(0.1, HT, LEN, s * (X + 0.06), FLOOR + HT / 2, Z0 - LEN / 2, 0.15)), steel, false);
+  const floor = mesh([slab(2 * X, LEN + 2, 0, FLOOR, Z0 - LEN / 2 + 1, 1, 2.5)], concrete, false);
+  const ceiling = mesh([tone(worldUV(new THREE.PlaneGeometry(2 * X, LEN + 2).rotateX(Math.PI / 2).translate(0, ceilY, Z0 - LEN / 2 + 1), 3), 0.6)], concrete, false);
+  // A steel wall with a round hole in it, at z
+  const holed = (z: number, shade: number) => {
+    const w = new THREE.Shape([[-X, FLOOR], [X, FLOOR], [X, ceilY], [-X, ceilY]].map(([a, b]) => new THREE.Vector2(a, b)));
+    w.holes.push(new THREE.Path().absarc(0, midY, R + 0.3, 0, Math.PI * 2, true));
+    return tone(worldUV(new THREE.ShapeGeometry(w, 48).translate(0, 0, z), 1.6), shade);
+  };
+  // A turned steel part: (radius, how far it stands out) pairs from the inside out, round the doorway's axis
+  const turned = (z: number, shade: number, profile: [number, number][]) =>
+    tone(worldUV(new THREE.LatheGeometry(profile.map(([a, b]) => new THREE.Vector2(a, b)).reverse(), 72).rotateX(Math.PI / 2).translate(0, midY, z), 1.2), shade);
+  const studs = (z: number, count: number, at: number, size: number, long: number, shade: number) =>
+    Array.from({ length: count }, (_, k) => {
+      const a = ((k + 0.5) / count) * Math.PI * 2;
+      return tone(worldUV(new THREE.CylinderGeometry(size, size, long, 14).rotateX(Math.PI / 2).translate(Math.cos(a) * at, midY + Math.sin(a) * at, z), 1), shade);
+    });
+  const frame = mesh([
+    holed(RING, 0.5),
+    turned(RING, 1, [[R, -0.5], [R, 0.1], [R + 0.06, 0.16], [R + 0.16, 0.16], [R + 0.2, 0.1], [R + 0.42, 0.1], [R + 0.46, 0.05], [R + 0.46, -0.02]]),
+    ...studs(RING + 0.12, 28, R + 0.31, 0.045, 0.07, 1),
+  ], plate);
+  // The sealed door: stepped rings, the bolts round its edge, and the wheel
+  const door = mesh([
+    slab(2 * X, HT, 0, FLOOR + HT / 2, end, 0.5, 1.6, true),
+    turned(end, 1, [[0, 0.42], [0.5, 0.42], [0.56, 0.36], [1.25, 0.36], [1.32, 0.28], [1.9, 0.28], [1.98, 0.18], [2.2, 0.18], [2.26, 0]]),
+    ...studs(end + 0.32, 16, 1.6, 0.075, 0.12, 1),
+    tone(worldUV(new THREE.TorusGeometry(0.62, 0.045, 12, 48).translate(0, midY, end + 0.72), 1), 1),
+    tone(worldUV(new THREE.CylinderGeometry(0.13, 0.17, 0.4, 24).rotateX(Math.PI / 2).translate(0, midY, end + 0.58), 1), 1),
+    ...[0, 1, 2, 3, 4].map((k) => tone(worldUV(new THREE.CylinderGeometry(0.028, 0.028, 0.6, 10).translate(0, 0.32, 0).rotateZ((k / 5) * Math.PI * 2).translate(0, midY, end + 0.72), 1), 1)),
+  ], plate);
+  // Round lamps let into the ceiling: one over the near end, the rest down the passage to the door
+  const at = [0.1, -4.4, -7.6, -10.4].map((z) => new THREE.Vector3(0, ceilY - 0.03, z));
+  const discs = new THREE.InstancedMesh(new THREE.CircleGeometry(0.2, 28).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xd0d0d0 }), at.length);
+  at.forEach((p, i) => discs.setMatrixAt(i, m.makeTranslation(p.x, p.y, p.z)));
+  const point = (y: number, z: number, strength: number, reach: number) => {
+    const l = new THREE.PointLight(0xffffff, strength, reach, 1.5);
+    l.position.set(0, y, z);
+    return l;
+  };
+  return {
+    fog: FOG, use,
+    parts: [
+      boxes, shell, floor, ceiling, frame, door, discs, ...downlight(0, ceilY - 0.1, -4.4, 60, 0.75, 12), point(ceilY - 0.9, 0.3, 11, 8), point(midY + 1.4, end + 2.6, 26, 9),
+      lights(at, { size: 0.9, soft: true, strength: 0.7, fog: FOG }), demoGlow(6), new THREE.AmbientLight(0xffffff, 0.06),
+    ],
+  };
+}
+
+const builders: Record<string, (walk?: boolean) => Theme> = { bantay: vault, revora: serverRoom, barangay: street, verifai: library };
 export const hasTheme = (slug?: string) => !!slug && slug in builders;
 // Builds a project's room into `scene`/`content`. Its textures start loading when the scene wakes it; waking returns a
 // promise of them all loaded.

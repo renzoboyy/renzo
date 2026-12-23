@@ -1,6 +1,6 @@
 import { projects as all } from "./info/projects";
 
-// The prototype shows three projects; the Supplier & Inventory system stays in the site's data but is left out here
+// The site shows four projects; the Supplier & Inventory system stays in the site's data but is left out here
 export const projects = all.filter((p) => p.slug !== "inventory");
 
 

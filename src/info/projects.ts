@@ -24,6 +24,62 @@ export type Project = {
 
 export const projects: Project[] = [
   {
+    slug: "bantay",
+    name: "Bantay",
+    event: "Personal Project · November to December 2026",
+    summary: "Sends instant transfers safely and holds the suspicious ones",
+    role: "Solo Developer · Ledger, Fraud Rules & Web",
+    video: {
+      src: "/assets/projects/Bantay/Bantay-demo-loop.mp4",
+      poster: "/assets/projects/Bantay/poster.webp",
+      label: "Demo of Bantay holding a scam transfer and surviving 20 transfers at once",
+    },
+    description: [
+      "Bantay is a simulated instant-transfer ledger with fraud monitoring, shown working inside an invented e-wallet. A visitor sends money, sees each check the ledger ran on it, and decides what happens to a transfer it holds.",
+      "Instant transfers are hard to take back, so the checks run before the receiver can touch the money. Everything in it is synthetic: no real banks, accounts or people.",
+    ],
+    highlights: [
+      "Built a double-entry ledger in PostgreSQL with plain SQL, where the database itself refuses negative balances and entries that do not sum to zero",
+      "Locked both accounts for each transfer, so 20 sent at the same moment from an account that can afford 10 end on exactly zero",
+      "Made retries safe: a transfer repeated after a lost connection is charged once",
+      "Wrote five fraud rules that park suspicious money in a suspense account until an analyst releases or rejects it",
+      "Kept the ledger and the audit log append-only, so a mistake is corrected with a new entry and never an edit",
+      "Tested each safeguard by removing it, to prove that a test fails without it",
+    ],
+    steps: {
+      heading: "How a transfer works",
+      items: [
+        {
+          step: "Transfer",
+          text: "Both accounts are locked in a fixed order inside one database transaction. The ledger then checks for a duplicate, checks the balance, and writes matching debit and credit entries, or nothing at all.",
+        },
+        {
+          step: "Hold",
+          text: "Five rules look at the amount, the number and total of recent transfers, money passed straight on, and brand-new accounts. If one fires, the money waits in suspense and a case opens for an analyst.",
+        },
+        {
+          step: "Attack",
+          text: "The wallet invites visitors to beat it by losing signal, splitting a large amount, passing on stolen money, or sending 20 transfers at once. Each attack runs against the real ledger.",
+        },
+      ],
+    },
+    tech: [
+      "Python",
+      "FastAPI",
+      "PostgreSQL",
+      "Next.js",
+      "TypeScript",
+      "Docker",
+      "GitHub Actions",
+    ],
+    closing:
+      "This project taught me that a safeguard only counts once something fails without it. Removing each one and watching a test break told me more than seeing every test pass.",
+    source: {
+      href: "https://github.com/renzoboyy/bantay",
+      label: "View on GitHub",
+    },
+  },
+  {
     slug: "revora",
     name: "Revora",
     event: "Database Management Course Project · May to August 2026",
