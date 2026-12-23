@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { concrete } from "./ending";
+import { FILM_V } from "./shaders";
 
 // The last shot of the film, for Contact: the building's great fan, seen down its shaft with the daylight behind it. The
 // light comes through between the blades and hangs in the dust in long shafts that sweep round as they turn, over the
@@ -69,9 +70,11 @@ export function makeFan() {
     float bolt=smoothstep(.075,.05,length(vec2(r-${(HUB * 0.81).toFixed(2)},(abs(fract(a*2.2282)-.5))*.449*${(HUB * 0.81).toFixed(2)})));
     gl_FragColor=vec4(vec3(.012+.035*max(0.,dot(n,normalize(vec3(-.5,.75,.45))))+bolt*.05+rim*light*.1),1.);`), fan);
 
-  // The light in the dust: every line of sight, walked from the eye toward the fan
+  // The light in the dust: every line of sight, walked from the eye toward the fan. Most of this shot's work and soft all
+  // over, so it is drawn apart at half the size (`dust`, before the scene) and laid over the rest
+  const dust = { scene: new THREE.Scene(), target: new THREE.WebGLRenderTarget(2, 2, { depthBuffer: false, type: THREE.HalfFloatType }) };
   const air = add(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-    uniforms: { ...u, unproject: { value: new THREE.Matrix4() } }, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { ...u, unproject: { value: new THREE.Matrix4() } }, depthTest: false, depthWrite: false,
     vertexShader: "uniform mat4 unproject; varying vec3 vR; void main(){ vec4 p=unproject*vec4(position.xy,1.,1.); vR=p.xyz/p.w; gl_Position=vec4(position.xy,0.,1.); }",
     fragmentShader: `uniform float spin, light, time; uniform vec3 eye; varying vec3 vR; ${GAP}
       void main(){
@@ -84,8 +87,11 @@ export function makeFan() {
         }
         gl_FragColor=vec4(vec3(sum/20.*far*light*.085),1.);
       }`,
-  }));
-  air.renderOrder = 2;
+  }), dust.scene);
+  add(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    uniforms: { map: { value: dust.target.texture } }, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: FILM_V, fragmentShader: "uniform sampler2D map; varying vec2 vUv; void main(){ gl_FragColor=vec4(texture2D(map,vUv).rgb,1.); }",
+  })).renderOrder = 2;
 
   const size = (vw: number, vh: number) => {
     camera.aspect = vw / vh;
@@ -114,5 +120,5 @@ export function makeFan() {
     u.eye.value.copy(camera.position);
     (air.material as THREE.ShaderMaterial).uniforms.unproject.value.copy(camera.matrixWorld).multiply(camera.projectionMatrixInverse);
   };
-  return { scene, camera, size, update };
+  return { scene, dust, camera, size, update };
 }

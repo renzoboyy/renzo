@@ -450,6 +450,7 @@ export function makeEnding(renderer: THREE.WebGLRenderer) {
     const k = phone ? 0.7 : Math.min(dpr, 1.5) / dpr, w = Math.max(2, Math.round(vw * dpr * k)), h = Math.max(2, Math.round(vh * dpr * k));
     sizeA = { w, h };
     for (const t of [tA, tB, tC, ...targets]) t.setSize(w, h);
+    fan.dust.target.setSize(Math.ceil(w / 2), Math.ceil(h / 2));
     comp.aspect.value = vw / vh;
     fan.size(vw, vh);
     comp.px.value = 1 / vh;
@@ -512,7 +513,7 @@ export function makeEnding(renderer: THREE.WebGLRenderer) {
       // The turned window's reach either side of its middle, as COMPOSITE_F places it
       const ar = comp.aspect.value, co = Math.abs(Math.cos(comp.angle.value)), si = Math.abs(Math.sin(comp.angle.value));
       const u = 0.625 * open * (co + si / ar), v = 0.625 * open * (co + si * ar);
-      shoot(fan.scene, fan.camera, tC, 0.6 - u, 0.5 - v, 0.6 + u, 0.5 + v);
+      for (const [s, rt] of [[fan.dust.scene, fan.dust.target], [fan.scene, tC]] as const) shoot(s, fan.camera, rt, 0.6 - u, 0.5 - v, 0.6 + u, 0.5 + v);
     }
     if (wipe < 0.999 && !covered) shoot(sceneA, camA, tA, 0, wipe);
     if (wipe > 0.001 && !covered) shoot(sceneB, camB, tB, 0, 0, 1, wipe);
@@ -520,6 +521,6 @@ export function makeEnding(renderer: THREE.WebGLRenderer) {
   }
 
   // Every shot, its camera and what it is drawn into (null: the closing tile's own picture), to warm up
-  const scenes: [THREE.Object3D, THREE.Camera, THREE.WebGLRenderTarget | null][] = [[sceneA, camA, tA], [sceneB, camB, tB], [fan.scene, fan.camera, tC], [film, filmCam, null]];
+  const scenes: [THREE.Object3D, THREE.Camera, THREE.WebGLRenderTarget | null][] = [[sceneA, camA, tA], [sceneB, camB, tB], [fan.dust.scene, fan.camera, fan.dust.target], [fan.scene, fan.camera, tC], [film, filmCam, null]];
   return { size, update, render, shift, scenes, size2: () => sizeA };
 }

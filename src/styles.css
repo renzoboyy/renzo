@@ -231,14 +231,7 @@ body:not(.is--entered) .p-shots { pointer-events: none; }
 .p-shots :focus-visible { outline-offset: 3px; }
 
 /* ── The ending: About, then Contact ── */
-/* The words sit straight on the scene. About and Skills each carry a soft dark shade on their side that climbs with them
-   and is cut by the same wipe, so it is there whenever the words are, and the scene stays clear elsewhere. */
-.stage:not([data-stage="2"])::before { content: ""; position: absolute; z-index: -1; inset: -22% 0; pointer-events: none;
-  background: linear-gradient(90deg, #000000b3 0%, #000000a8 48%, #00000080 64%, #00000000 92%);
-  opacity: var(--post, 0);
-  --at: calc(var(--cut, 0px) + 22svh);
-  mask: linear-gradient(#0000, #000 24%, #000 76%, #0000), linear-gradient(#000 calc(var(--at) - 160px), #0000 var(--at)); mask-composite: intersect; }
-.stage[data-stage="1"]::before { mask-image: linear-gradient(#0000, #000 24%, #000 76%, #0000), linear-gradient(#0000 var(--at), #000 calc(var(--at) + 160px)); }
+/* The words sit straight on the scene, over a soft dark shade the film draws under them (FILM_F) */
 /* A dark fall along the top once the closing tile has the screen (--post, set by the scene): the header's difference
    blending has nothing to stand against on mid-grey concrete */
 .picture::after { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 120px; pointer-events: none; opacity: var(--post, 0);
@@ -268,11 +261,10 @@ body:not(.is--entered) .p-shots { pointer-events: none; }
 .stage > .skills { max-width: min(54rem, 100%); }
 .skills .proof { display: block; margin-top: 4px; font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #ffffffa6; } /* the projects that show it */
 /* Contact: centred on the fan's dark hub, the question set large */
-/* The ending's words sit straight on bright concrete and racks: a soft shadow under every letter keeps them readable */
-.last .stage { text-shadow: 0 1px 14px #000000b3, 0 0 3px #00000080; }
+/* The ending's words sit straight on bright concrete and racks: a soft shadow under every letter keeps them readable. One
+   small one only: Safari draws a whole block's shadows in one frame, and wide blurs held the scroll up for 40 ms */
+.last .stage { text-shadow: 0 1px 3px #000000cc; }
 .stage .skills dt { color: #ffffffd9; }
-/* Skills sits on the brightest racks: a deeper shadow there */
-.last .stage[data-stage="1"] { text-shadow: 0 2px 18px #000000e6, 0 0 6px #000000b3, 0 1px 2px #000000cc; }
 .stage[data-stage="2"] { align-items: center; text-align: center; isolation: isolate; }
 /* Contact comes in as Fojcik's does: each line and link fades up in turn, 70 ms apart, once the aisle fills the
    screen (the scene adds .shown), and hides quickly if you scroll back */
@@ -323,7 +315,6 @@ body:not(.is--entered) .p-shots { pointer-events: none; }
   .p-shots { display: none; }
   .close { top: calc(64px + env(safe-area-inset-top)); }
   .stage { justify-content: flex-end; padding-bottom: 28px; }
-  .stage:not([data-stage="2"])::before { background: #000000a8; }
   .stage[data-stage="0"] { padding-top: 56px; padding-bottom: 20px; }
   .lead { font-size: 20px; }
   .facts { margin-top: 18px; }
@@ -346,7 +337,6 @@ body:not(.is--entered) .p-shots { pointer-events: none; }
 .still .page-content { display: flex; flex-direction: column; }
 .still .scroll-length { order: 1; }
 .still .last { order: 2; position: static; z-index: 3; padding: 24px 0 80px; background: #000; pointer-events: auto; }
-.still .stage::before { display: none; }
 .still .last { mask-image: none; }
 .still .stage { position: static; inset: auto; opacity: 1; visibility: visible; transform: none; padding: 48px var(--edge); }
 .still .stage > * { max-width: 40rem; }
@@ -362,7 +352,6 @@ body:not(.is--entered) .p-shots { pointer-events: none; }
 .flat .project { display: grid; gap: 56px; padding: 40px var(--edge); }
 .flat .panel { flex-wrap: wrap; gap: 24px; padding: 0; white-space: normal; }
 .flat .last { padding: 40px 0 80px; }
-.flat .stage::before { display: none; }
 .flat .last { mask-image: none; }
 .flat .stage { transform: none !important; clip-path: none !important; }
 .flat .stage { min-height: 0; padding: 48px var(--edge); }

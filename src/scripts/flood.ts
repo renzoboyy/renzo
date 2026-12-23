@@ -143,8 +143,14 @@ export function makeFlood() {
     renderer.autoClear = true;
     water.visible = true;
     hall.scale.y = 1;
+    // The points are drawn over this in a moment: smoothing its edges and making its smaller copies wait for them
     renderer.setRenderTarget(rt);
+    const { samples } = rt, copies = rt.texture.mipmapsAutoUpdate;
+    rt.samples = 0;
+    rt.texture.mipmapsAutoUpdate = false;
     renderer.render(scene, camera);
+    rt.samples = samples;
+    rt.texture.mipmapsAutoUpdate = copies;
   };
   return { scene, camera, size, update, render };
 }

@@ -180,11 +180,13 @@ export async function start() {
   };
   setCover(tiles[lay.L], darkCard(), Q / H);
 
+  // A phone never shows a demo wider than about 700 px: it gets the 720p copy, under half the work to decode and send to the GPU
+  const small720 = matchMedia("(max-width: 767.98px)").matches;
   const media = projects.map((p, i) => {
     const t = tiles[i + 1];
     let video: HTMLVideoElement | null = null, framed = false;
     // Made now, as the first one on a page holds it up for a frame or two; it downloads nothing until it is woken
-    const player = p.video && !still ? Object.assign(document.createElement("video"), { muted: true, loop: true, playsInline: true, preload: "none", src: p.video.src }) : null;
+    const player = p.video && !still ? Object.assign(document.createElement("video"), { muted: true, loop: true, playsInline: true, preload: "none", src: small720 ? p.video.src.replace(".mp4", "-720.mp4") : p.video.src }) : null;
     if (p.video) {
       loader.load(p.video.poster, (tex) => {
         if (!framed) setCover(t, tex, Q / H);
@@ -306,9 +308,10 @@ export async function start() {
   const film = {
     scene: { value: drawn.texture }, flow: { value: flowTex }, view: { value: new THREE.Vector2(1, 1) }, fsize: { value: new THREE.Vector2(FX, FY) },
     push: { value: 0 }, wave: { value: 0 }, barrel: { value: 0 }, grain: { value: 0.02 }, frame: { value: 0 }, vignette: { value: 0.2 }, phone: { value: 0 },
-    colour: { value: 0 }, tint: { value: new THREE.Vector4() }, tintR: { value: 0 }, tints: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, tintsM: { value: [0, 0, 0] },
+    colour: { value: 0 }, tint: { value: new THREE.Vector4() }, tintR: { value: 0 }, tints: { value: projects.map(() => new THREE.Vector4()) }, tintsM: { value: projects.map(() => 0) },
+    dim: { value: new THREE.Vector3() }, wipe: { value: 0 },
   };
-  const filmQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: film, vertexShader: S.FILM_V, fragmentShader: S.FILM_F, depthTest: false }));
+  const filmQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: film, defines: { TILES: projects.length }, vertexShader: S.FILM_V, fragmentShader: S.FILM_F, depthTest: false }));
   filmQuad.frustumCulled = false;
   const screen = new THREE.Scene().add(filmQuad);
 
@@ -523,7 +526,7 @@ export async function start() {
   // as one takes over from the other (not while the words are still moving into place)
   const clock = document.querySelector("[data-clock]")!;
   const bar = document.querySelector<HTMLElement>(".bar")!;
-  let shownProg = "", shownLast = "";
+  let shownProg = "", shownLast = "", shownFall = "";
   const contactStage = document.querySelector<HTMLElement>('[data-stage="2"]')!;
   let printed = clock.textContent;
   new MutationObserver(async () => {
@@ -841,6 +844,7 @@ export async function start() {
   // `on`: the pointer may stir it now.
   function flowStep(dt: number, on: boolean) {
     if (!on && !flowAwake) return;
+    if (!film.push.value) return void (flowD.fill(0), flowU.fill(0), (flowAwake = false)); // the hero has moved: none of it shows
     const cw = vw / FX, ch = vh / FY, reach = em * 0.85, maxD = em * 0.4;
     // Its velocity, smoothed, in px/s
     if (on && pointer.fresh) (pointer.lx = pointer.px), (pointer.ly = pointer.py), (pointer.fresh = false);
@@ -1084,7 +1088,7 @@ export async function start() {
     // The project tiles keep their colour in the drum too, each fading to grey as it opens (its demo takes over above)
     let ti = 0;
     for (const t of tiles) {
-      if (t.kind !== "project" || ti > 2) continue;
+      if (t.kind !== "project") continue;
       const face = t.portal.visible ? t.portal : t.cover; // in the drum a tile is its cover, once open its window
       const k = face.visible ? 1 - smooth(0, 0.35, t.entry) : 0;
       film.tintsM.value[ti] = k;
@@ -1117,8 +1121,8 @@ export async function start() {
     film.wave.value = time;
     // The pointer stirs the air while the hero fills the screen; it dies away before the hero moves
     const stir = smooth(0.965, 0.995, open0) * (route === null ? 1 : 0);
-    flowStep(jump ? 0 : dt, pointer.on && !jump && stir > 0.5);
     film.push.value = stir;
+    flowStep(jump ? 0 : dt, pointer.on && !jump && stir > 0.5);
 
     // An open project's room orbits a little toward the pointer (not with reduced motion),
     // damped, and its panel turns with it in a matching perspective
@@ -1136,7 +1140,8 @@ export async function start() {
     lastOn = post > 0.001;
     // The dark fall behind the header, and the shade behind the words: as the closing tile takes the last
     // sliver of the screen (the hall stays white until then), with About's first lines coming in
-    root.style.setProperty("--post", smooth(0.975, 0.993, openL).toFixed(3));
+    const fall = smooth(0.975, 0.993, openL).toFixed(3);
+    if (fall !== shownFall) root.style.setProperty("--post", (shownFall = fall));
     projOn = route !== null && (entryK >= 0.75 || (projOn && entryK > 0.7));
     body.classList.toggle("is--entered", route !== null && entryK >= 0.82); // Fojcik's: the images take clicks from here
     const state = projOn ? "project" : lastOn ? "last" : introOn ? "intro" : "carousel";
@@ -1162,7 +1167,9 @@ export async function start() {
     // The ending's words: each stage drifts up at half the page's speed. The same hard line that wipes the picture from
     // About to Skills cuts those two, in the same frame as the picture, so neither ever flashes unclipped. Contact does
     // not move: its lines fade up in turn once the fan fills the screen, and hide again if you scroll back.
-    const stage = stageAt(lay, v), lineY = vh * (1 - wipe);
+    const stage = stageAt(lay, v), lineY = vh * (1 - wipe), climb = [lay.S0 + ABOUT - v, lay.S0 + SKILLS - v].map((d) => d * 0.5);
+    film.dim.value.set(climb[0], climb[1], still || route !== null ? 0 : +fall);
+    film.wipe.value = wipe;
     stages.forEach((st, i) => {
       if (still) {
         st.classList.add("on");
@@ -1173,16 +1180,13 @@ export async function start() {
       // One speed for every word past the drum, half the page's: About climbs in from below the closing tile as it
       // covers the screen, rests at S0 + ABOUT, and climbs on; Skills climbs in through the wipe, rests, and climbs
       // away as the tower rolls
-      const ty = i === 2 ? 0 : (i === 0 ? lay.S0 + ABOUT - v : lay.S0 + SKILLS - v) * 0.5 * vh;
+      const ty = i === 2 ? 0 : climb[i] * vh;
       const shown = i === 0 ? route === null && openL >= 0.9 : lastOn;
       st.classList.toggle("on", shown);
       if (i === 2) st.style.opacity = smooth(0.75, 1, portal).toFixed(3);
       toggleInert(st, !(shown && i === stage));
       st.style.transform = `translate3d(0,${ty.toFixed(1)}px,0)`;
       // Only the wipe cuts the words: About's below the line, Skills' above it
-      // (half a screen of room on the other side, for the shade that reaches past them)
-      // The lens bows the picture's line and this one is straight, so the shade fades out before it instead of ending on it
-      if (i < 2) st.style.setProperty("--cut", `${(lineY - ty + (i === 0 ? 160 * Math.max(0, 1 - wipe * 6) : -160 * Math.max(0, wipe * 6 - 5))).toFixed(1)}px`);
       st.style.clipPath = i === 0 ? (lineY < vh - 0.5 ? `inset(-50vh 0 ${(vh - lineY + ty).toFixed(1)}px 0)` : "none") : i === 1 ? `inset(${(lineY - ty).toFixed(1)}px 0 -50vh 0)` : "none";
     });
     if (lastOn && portal >= 0.999) reveal.classList.add("shown");
@@ -1274,9 +1278,16 @@ export async function start() {
       renderer.render(t.room.scene, camera);
       rt.scissorTest = false;
     }
-    renderer.setRenderTarget(drawn);
-    renderer.clear();
-    renderer.render(scene, camera);
+    // A hero or closing tile that fills the screen is its own picture and nothing else shows: the film reads it as it is,
+    // and the drum is not drawn
+    const alone = tiles[0].open > 0.9999 ? rooms[0] : tiles[lay.L].open > 0.9999 && tiles[lay.L].seen ? rooms[2] : null;
+    const over = route !== null || tiles.some((t) => t.kind === "project" && t.portal.visible);
+    film.scene.value = (over ? drawn : alone ?? drawn).texture;
+    if (over || !alone) {
+      renderer.setRenderTarget(drawn);
+      renderer.clear();
+      renderer.render(scene, camera);
+    }
     renderer.setRenderTarget(null);
     renderer.render(screen, camera);
   }
@@ -1291,7 +1302,9 @@ export async function start() {
     const began = performance.now();
     step(dt);
     draw();
+    // A slow frame: was it still being drawn at 15 ms? On a phone at rest, whether each is done by 9 ms: room to climb
     if (ms > 25) late.time(began);
+    else if (phone && scrollTop() === restedAt) late.time(began, 9);
   }
 
   /* ── Pointing, keys and opening ── */

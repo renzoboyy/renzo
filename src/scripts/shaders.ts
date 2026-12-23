@@ -52,9 +52,14 @@ void main(){
    grey, except inside `tint` (an open project's demo, px from the bottom left, corners rounded by `tintR`), which keeps
    its colour by `colour` (0..1, eased with the project's opening) and takes less grain; and inside `tints` (the project
    tiles in the drum, square-cornered), each by its `tintsM`. The strengths change by zone:
-   light in the daylight above, heavier in the dark below. */
+   light in the daylight above, heavier in the dark below. Last, the shade behind About's and Skills' words (`dim`: how far
+   each has climbed, in screens, and how dark it is; `wipe`: the line between the two). It was a CSS mask once, which Safari
+   painted afresh on every frame of the scroll. */
 export const FILM_V = `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`;
-export const FILM_F = `uniform sampler2D scene, flow; uniform vec2 view, fsize; uniform float push, wave, barrel, grain, frame, vignette, phone, colour, tintR; uniform vec4 tint; uniform vec4 tints[3]; uniform float tintsM[3];
+export const FILM_F = `#ifndef TILES
+#define TILES 3
+#endif
+uniform sampler2D scene, flow; uniform vec3 dim; uniform float wipe; uniform vec2 view, fsize; uniform float push, wave, barrel, grain, frame, vignette, phone, colour, tintR; uniform vec4 tint; uniform vec4 tints[TILES]; uniform float tintsM[TILES];
 varying vec2 vUv;
 float hash(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z); }
 vec2 cubic(vec2 uv){
@@ -83,7 +88,7 @@ void main(){
     vec2 h=(tint.zw-tint.xy)*.5, q=abs(uv*view-(tint.xy+h))-h+tintR;
     m=colour*clamp(.5-(length(max(q,0.))+min(max(q.x,q.y),0.)-tintR),0.,1.);
   }
-  for(int i=0;i<3;i++) if(tintsM[i]>.001){
+  for(int i=0;i<TILES;i++) if(tintsM[i]>.001){
     vec2 h=(tints[i].zw-tints[i].xy)*.5, q=abs(uv*view-(tints[i].xy+h))-h;
     m=max(m,tintsM[i]*clamp(.5-max(q.x,q.y),0.,1.));
   }
@@ -91,5 +96,13 @@ void main(){
   float n=hash(vec3(floor(gl_FragCoord.xy/mix(1.,1.5,phone)),frame))-.5;
   col+=n*grain*2.*(.45+lum*1.6)*(1.-.7*m);
   col*=1.-vignette*smoothstep(.45,1.55,length(p*vec2(.92,1.)));
-  gl_FragColor=vec4(mix(vec3(max(dot(col,vec3(.3333)),0.)),max(col,0.),m),1.);
+  col=mix(vec3(max(dot(col,vec3(.3333)),0.)),max(col,0.),m);
+  if(dim.z>0.){
+    // It stands 22% past the screen above and below its words, fades over a quarter of its height at each end, and is
+    // full on the words' side; on a phone it is even across. It goes out under the header, as the words do.
+    float y=(1.-vUv.y-(uv.y<wipe?dim.y:dim.x)+.22)/1.44, x=vUv.x;
+    float side=x<.48?mix(.702,.659,x/.48):x<.64?mix(.659,.502,(x-.48)/.16):.502*clamp((.92-x)/.28,0.,1.);
+    col*=1.-dim.z*mix(side,.659,phone)*clamp(y/.24,0.,1.)*clamp((1.-y)/.24,0.,1.)*clamp(((1.-vUv.y)*view.y-46.)/46.,0.,1.);
+  }
+  gl_FragColor=vec4(col,1.);
 }`;

@@ -56,7 +56,7 @@ Static Astro site. GitHub Pages serves renzoboy.dev, rebuilt daily to refresh th
 - fojcikdominik.com is the reference for structure and core UI: the hero as tile 0 of the drum, projects opening in place, the calendar in its backdrop slot, an ending stage. Not its VHS look, fonts or assets.
 
 ## Evidence on Hand
-- Project facts, demos and posters: app/projects/data.ts, public/assets/projects.
+- Project facts, demos and posters: app/projects/data.ts, public/assets/projects. Each demo needs a 1280 x 720 copy beside it named `<demo>-720.mp4`, silent, about 1 Mbps: phones play that one in the drum.
 - Education and coursework: app/education/data.ts.
 - Resume: public/Jed-Lawrence-Engbino-Resume.pdf.
 - No testimonials, user counts or employment in software. None may be invented.
