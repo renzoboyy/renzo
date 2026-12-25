@@ -18,8 +18,8 @@ export type Project = {
   steps: { heading: string; items: { step: string; text: string }[] };
   tech: string[];
   closing: string;
-  // Public repo, or a note when there isn't one
-  source: { href: string; label: string } | { note: string };
+  // Public repo (`repo` explains one whose name differs from the project's), or a note when there isn't one
+  source: { href: string; label: string; repo?: string } | { note: string };
 };
 
 export const projects: Project[] = [
@@ -237,6 +237,7 @@ export const projects: Project[] = [
     source: {
       href: "https://github.com/renzoboyy/Verifork",
       label: "View on GitHub",
+      repo: "my fork, Verifork",
     },
   },
   {

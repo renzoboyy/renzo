@@ -1,5 +1,5 @@
 ---
-// The closing question, the resume (the one thing to open), then the email and the other ways to reach me, quieter.
+// The closing question, a line on freelance work, the resume (the one thing to open), then the email and the other ways to reach me, quieter.
 // Used at the end of the film, on the hub of the fan, and at the foot of every page past it. The square by the resume is the
 // last light left on once the day behind the fan has gone (--last, set by the scene; hidden elsewhere).
 import { links } from "../info/links";
@@ -19,6 +19,7 @@ const ways = [
 ---
 
 <H class="ask">{heading}</H>
+<p class="freelance">I'm open for freelance builds.</p>
 <a class="resume" href={links.resume} target="_blank" rel="noreferrer">Open resume<span class="last-light" aria-hidden="true"><i></i></span></a>
 <a class="email" href={`mailto:${links.email}`}>{links.email}</a>
 <ul class="ways">

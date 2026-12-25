@@ -25,7 +25,7 @@ const commas = (s: string) => s.replaceAll(" · ", ", ");
         <div><dt class="label">Built with</dt><dd>{tech.join(", ")}</dd></div>
       </dl>
       <p class="ways-in">
-        {"href" in source && <a href={source.href} target="_blank" rel="noreferrer">Source on GitHub</a>}
+        {"href" in source && <a href={source.href} target="_blank" rel="noreferrer">Source on GitHub{source.repo && ` (${source.repo})`}</a>}
         <a href={`/projects/${slug}?plain`}>Read as a page</a>
       </p>
     </section>

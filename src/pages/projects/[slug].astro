@@ -48,7 +48,7 @@ const commas = (s: string) => s.replaceAll(" · ", ", ");
     <div><dt class="label">Made for</dt><dd>{commas(event)}</dd></div>
     <div><dt class="label">Role</dt><dd>{commas(role)}</dd></div>
     <div><dt class="label">Built with</dt><dd>{tech.join(", ")}</dd></div>
-    <div><dt class="label">Source</dt><dd>{"href" in source ? <a href={source.href} target="_blank" rel="noreferrer">{source.label}</a> : source.note}</dd></div>
+    <div><dt class="label">Source</dt><dd>{"href" in source ? <a href={source.href} target="_blank" rel="noreferrer">{source.label}{source.repo && ` (${source.repo})`}</a> : source.note}</dd></div>
   </dl>
 
   <div class="bio">{description.map((text) => <p>{text}</p>)}</div>

@@ -93,7 +93,7 @@ const when = (s: (typeof schools)[number]) => [s.period, s.detail, ...(s.honors 
               <div class="p-links">
                 <h3>Links</h3>
                 <p>
-                  {"href" in p.source ? <a href={p.source.href} target="_blank" rel="noreferrer">Source on GitHub</a> : <span>Source on request</span>}
+                  {"href" in p.source ? <a href={p.source.href} target="_blank" rel="noreferrer">Source on GitHub{p.source.repo && ` (${p.source.repo})`}</a> : <span>Source on request</span>}
                   <a class="sr-only" href={`/projects/${p.slug}`} data-write-up={i}>Full write-up</a>
                 </p>
               </div>
